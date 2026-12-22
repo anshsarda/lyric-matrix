@@ -6,7 +6,7 @@ Prices marked "checked" came from store or distributor pages looked at on 21 and
 
 ## The short answer
 
-Two 64x32 P4 panels side by side (128x32), a Raspberry Pi 4 1GB, the Adafruit RGB Matrix HAT + RTC, and a 5V 10A supply. About $206, plus about $12 for the diffuser. No soldering, and the only tool is a small screwdriver.
+Two 64x32 P4 panels side by side (128x32), a Raspberry Pi 4 1GB, the Adafruit RGB Matrix HAT + RTC, and a 5V 10A supply. About $211, plus about $12 for the diffuser. No soldering, and the only tool is a small screwdriver.
 
 ## Part 1: what to buy
 
@@ -17,13 +17,15 @@ Two 64x32 P4 panels side by side (128x32), a Raspberry Pi 4 1GB, the Adafruit RG
 | Controller board | [Adafruit RGB Matrix HAT + RTC, 2345](https://www.adafruit.com/product/2345) | $24.95, checked | Plugs on and comes soldered, with level shifting, power protection and a riser to clear the heatsinks. The clock chip goes unused |
 | Panel power | [Adafruit 658, 5V 10A](https://www.adafruit.com/product/658) | $29.95, checked | Sized below |
 | SD card | [SanDisk Ultra 32GB microSD](https://www.pishop.us/product/microsd-card-32-gb-class-10-blank/) | $13.95, checked | Any A1-rated 32GB card from a real store works |
+| Card reader | PiShop USB microSD reader | $2.95, checked | Skip it if your computer has a card slot |
+| Screwdriver | [Adafruit 3284 pocket screwdriver](https://www.adafruit.com/product/3284) | $1.50, checked | Flat and Phillips ends. The only tool you need |
 | Optional: diffuser | 2x [Adafruit 4749, black LED acrylic, 10.2" x 5.1"](https://www.adafruit.com/product/4749) | $5.95 each, checked | Almost exactly the size of one P4 panel |
-| Optional: feet | [Adafruit 4631, mini magnet feet](https://www.adafruit.com/product/4631) | $2.50 a pack | Turn in by hand, and hold the display to anything steel. Not needed if it leans on a shelf |
-| **Total without the optional parts** | | **$206.40** | Before tax and shipping |
+| Optional: feet | [Adafruit 4631, mini magnet feet](https://www.adafruit.com/product/4631) | $2.50 a pack, get 2 | Turn in by hand, and hold the display to anything steel. Not needed if it leans on a shelf |
+| **Total without the optional parts** | | **$210.85** | Before tax and shipping |
 
 ### Tools
 
-One small screwdriver, for the two power terminals on the HAT. Everything else pushes together by hand. **No soldering, cutting, drilling or meter.** You also need a way to plug a microSD card into your computer.
+One small screwdriver, for the two power terminals on the HAT. Everything else pushes together by hand. **No soldering, cutting, drilling or meter.**
 
 **Bonnet or HAT?** The [Adafruit RGB Matrix Bonnet (3211)](https://www.adafruit.com/product/3211) was out of stock in December 2026. It is a smaller version of the same board with the same pins, so every setting and step here works with either.
 
@@ -92,7 +94,7 @@ At six feet you can see individual dots at every one of these pitches. That is w
 | Electrodragon board (~$4) | Three chains, good level shifting, flicker-free without modification (`gpio_mapping: regular`) | Slow shipping, little documentation, no power protection. The listing mentions caveats with the Pi 4 |
 | Bare jumper wires | Nearly free | 16 loose wires at high speed, no level shifting. Flicker and hours of chasing one bad contact. Skip it |
 
-**A soldering mod you can ignore.** Guides for this board mention a "quality" mode that joins GPIO4 to GPIO18 with a soldered wire. It only removes an occasional flicker. This project is set up for the no-solder mode, `gpio_mapping: adafruit-hat`. If flicker bothers you, `--isolate-cpu` ([below](#10-settings-that-must-match-the-hardware)) is the software fix to try.
+If you notice an occasional flicker, `--isolate-cpu` ([below](#10-settings-that-must-match-the-hardware)) is the first fix to try.
 
 ### Power
 
@@ -175,10 +177,10 @@ Turn both panels so their arrows point the same way. They stay that way.
 
 This is the only step that needs the screwdriver. Do it slowly, because it is the one place where a mistake can damage a panel.
 
-1. Each panel comes with a red and black power cable. One end is a white plug. The other end is usually two flat metal forks. **If yours ends in anything else, stop and ask before cutting anything.** The right adapter is cheaper than a bad splice.
-2. Push the white plug into the panel. Look at the letters printed beside it: **red must be at VCC and black at GND**.
-3. If one cable has two white plugs, use that one cable for both panels.
-4. On the HAT, loosen the two screws on the terminal block. **Red forks go under +, black forks under -.** With two cables, lay the two red forks flat on top of each other, one flipped over, and do the same with the black ones.
+1. Take the power cable from one panel's box. In Adafruit's photo it has **two white plugs** and one red and black pair ending in **flat metal forks**. One cable powers both panels, and the other is a spare. **If yours looks different, stop and ask. Do not cut anything.**
+2. Push one white plug into each panel. Look at the letters printed beside it: **red must be at VCC and black at GND**.
+3. On the HAT, loosen the two screws on the terminal block. **The red fork goes under +, the black fork under -.**
+4. If one cable can't reach both panels, use both cables, one per panel, with the two red forks flat together under + and the two black forks under -. Tape over the bare metal of any plug left hanging.
 5. Tighten firmly, then tug each wire. None should move. A loose one gets hot.
 6. Look closely, with your phone's flashlight. No metal from the red side may touch the black side, not even a stray strand.
 
@@ -307,6 +309,6 @@ It keeps a backup of the original boot file beside it.
 
 - [rpi-rgb-led-matrix README](https://github.com/hzeller/rpi-rgb-led-matrix), read at the commit pinned in `scripts/install_pi.sh`: flags, Pi models, Pi 5 backends, GPIO4 to GPIO18, sound, isolcpus
 - [Pi 5 backend merge, as described by a project that adopted it](https://github.com/ChuckBuilds/LEDMatrix/pull/334)
-- [Adafruit HAT guide](https://learn.adafruit.com/adafruit-rgb-matrix-plus-real-time-clock-hat-for-raspberry-pi?view=all): pins, protection circuit, the 1A diode, and slowdown 4 for a Pi 4
+- [Adafruit HAT pinouts](https://learn.adafruit.com/adafruit-rgb-matrix-plus-real-time-clock-hat-for-raspberry-pi/pinouts) and the rest of that guide. Its soldering steps are for an older version of the board: pins, protection circuit, the 1A diode, and slowdown 4 for a Pi 4
 - [Raspberry Pi price changes, October 2026](https://www.raspberrypi.com/news/price-increases-for-2gb-raspberry-pi-4-and-raspberry-pi-5/)
 - Product pages linked in the tables

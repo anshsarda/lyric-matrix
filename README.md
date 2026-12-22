@@ -42,10 +42,11 @@ The config defaults are set for exactly these. Reasoning and alternatives are in
 | 5V 10A supply for the panels (Adafruit 658) | $29.95 |
 | Raspberry Pi 4 1GB kit with its USB-C supply and heatsinks | $57.65 |
 | SanDisk Ultra 32GB microSD | $13.95 |
-| **Total** | **$206.40** |
+| USB microSD reader, and a pocket screwdriver (Adafruit 3284) | $4.45 |
+| **Total** | **$210.85** |
 | Optional: 2x black diffusion acrylic (Adafruit 4749) | $11.90 |
 
-No soldering. The only tool is a small screwdriver, for two terminals on the HAT. You also need a way to plug a microSD card into your computer.
+No soldering. The only tool is a small screwdriver, for two terminals on the HAT.
 
 ## Wiring
 

@@ -35,8 +35,9 @@ The software here is already written, so "in transit" time is for learning it, c
 
 **Unpack**
 - [ ] Two panels with matching part numbers on the back
-- [ ] A small screwdriver, and a way to plug the microSD card into your computer
+- [ ] The screwdriver and the microSD reader
 - [ ] Two ribbons and two power cables in the panel boxes
+- [ ] A power cable has two white plugs and ends in flat metal forks. If not, stop and ask before cutting anything
 - [ ] The brick's label says 5V, not 12V
 - [ ] The Pi's supply is USB-C, 5.1V
 
