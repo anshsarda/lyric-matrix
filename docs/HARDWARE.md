@@ -6,7 +6,7 @@ Prices marked "checked" came from store or distributor pages looked at on 21 and
 
 ## The short answer
 
-Two 64x32 P4 panels side by side (128x32), a Raspberry Pi 4 1GB, the Adafruit RGB Matrix HAT + RTC, and a 5V 10A supply. About $211, plus about $12 for the diffuser. No soldering, and the only tool is a small screwdriver.
+Two 64x32 P4 panels side by side (128x32), a Raspberry Pi 4 1GB, the Adafruit RGB Matrix HAT + RTC, and a 5V 10A supply. About $209, plus about $12 for the diffuser. No soldering, and the only tool is a small screwdriver.
 
 ## Part 1: what to buy
 
@@ -18,10 +18,9 @@ Two 64x32 P4 panels side by side (128x32), a Raspberry Pi 4 1GB, the Adafruit RG
 | Panel power | [Adafruit 658, 5V 10A](https://www.adafruit.com/product/658) | $29.95, checked | Sized below |
 | SD card | [SanDisk Ultra 32GB microSD](https://www.pishop.us/product/microsd-card-32-gb-class-10-blank/) | $13.95, checked | Any A1-rated 32GB card from a real store works |
 | Card reader | PiShop USB microSD reader | $2.95, checked | Skip it if your computer has a card slot |
-| Screwdriver | [Adafruit 3284 pocket screwdriver](https://www.adafruit.com/product/3284) | $1.50, checked | Flat and Phillips ends. The only tool you need |
 | Optional: diffuser | 2x [Adafruit 4749, black LED acrylic, 10.2" x 5.1"](https://www.adafruit.com/product/4749) | $5.95 each, checked | Almost exactly the size of one P4 panel |
 | Optional: feet | [Adafruit 4631, mini magnet feet](https://www.adafruit.com/product/4631) | $2.50 a pack, get 2 | Turn in by hand, and hold the display to anything steel. Not needed if it leans on a shelf |
-| **Total without the optional parts** | | **$210.85** | Before tax and shipping |
+| **Total without the optional parts** | | **$209.35** | Before tax and shipping |
 
 ### Tools
 
