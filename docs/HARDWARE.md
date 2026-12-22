@@ -6,7 +6,7 @@ Prices marked "checked" came from store or distributor pages looked at on 21 and
 
 ## The short answer
 
-Two 64x32 P4 panels side by side (128x32), a Raspberry Pi 4 1GB, the Adafruit RGB Matrix HAT + RTC, and a 5V 10A supply. About $206, plus $29 for the diffuser and mounting hardware. No soldering needed.
+Two 64x32 P4 panels side by side (128x32), a Raspberry Pi 4 1GB, the Adafruit RGB Matrix HAT + RTC, and a 5V 10A supply. About $206, plus about $12 for the diffuser. No soldering, and the only tool is a small screwdriver.
 
 ## Part 1: what to buy
 
@@ -18,11 +18,12 @@ Two 64x32 P4 panels side by side (128x32), a Raspberry Pi 4 1GB, the Adafruit RG
 | Panel power | [Adafruit 658, 5V 10A](https://www.adafruit.com/product/658) | $29.95, checked | Sized below |
 | SD card | [SanDisk Ultra 32GB microSD](https://www.pishop.us/product/microsd-card-32-gb-class-10-blank/) | $13.95, checked | Any A1-rated 32GB card from a real store works |
 | Optional: diffuser | 2x [Adafruit 4749, black LED acrylic, 10.2" x 5.1"](https://www.adafruit.com/product/4749) | $5.95 each, checked | Almost exactly the size of one P4 panel |
-| Optional: hardware | [M3 screw and standoff set](https://www.adafruit.com/product/4685) | $16.95, checked | Panels usually take M3. Check yours before buying long screws |
+| Optional: feet | [Adafruit 4631, mini magnet feet](https://www.adafruit.com/product/4631) | $2.50 a pack | Turn in by hand, and hold the display to anything steel. Not needed if it leans on a shelf |
 | **Total without the optional parts** | | **$206.40** | Before tax and shipping |
-| Multimeter | Any basic one with DC volts and continuity | ~$15 | Turns "is it dead?" into a ten-second answer |
 
-You also need a small Phillips and flathead screwdriver, and a way to write the SD card from your laptop.
+### Tools
+
+One small screwdriver, for the two power terminals on the HAT. Everything else pushes together by hand. **No soldering, cutting, drilling or meter.** You also need a way to plug a microSD card into your computer.
 
 **Bonnet or HAT?** The [Adafruit RGB Matrix Bonnet (3211)](https://www.adafruit.com/product/3211) was out of stock in December 2026. It is a smaller version of the same board with the same pins, so every setting and step here works with either.
 
@@ -87,13 +88,11 @@ At six feet you can see individual dots at every one of these pitches. That is w
 
 | Option | For | Against |
 |---|---|---|
-| **Adafruit HAT + RTC**, or the smaller Bonnet | Plugs on. Shifts the Pi's 3.3V signals to the 5V panels want. Protects against reversed or 12V supplies | One chain of panels only. Needs one wire soldered for the best image |
+| **Adafruit HAT + RTC**, or the smaller Bonnet | Plugs on. Shifts the Pi's 3.3V signals to the 5V panels want. Protects against reversed or 12V supplies | One chain of panels only. May flicker slightly now and then |
 | Electrodragon board (~$4) | Three chains, good level shifting, flicker-free without modification (`gpio_mapping: regular`) | Slow shipping, little documentation, no power protection. The listing mentions caveats with the Pi 4 |
 | Bare jumper wires | Nearly free | 16 loose wires at high speed, no level shifting. Flicker and hours of chasing one bad contact. Skip it |
 
-**The "quality" solder mod.** There isn't a "quality-4" mode as such. The name blends two things: Adafruit's installer offers "quality" or "convenience", and "quality" needs a short wire joining **GPIO4 to GPIO18** on the HAT. The panel's brightness signal is normally on GPIO4. GPIO18 has a hardware timer behind it, so joining them makes pulse timing exact and removes most random flicker.
-
-Is it worth it? Yes, eventually. It is two easy joints, and the most visible image improvement available. But do it after everything works, so you never wonder whether your soldering is the problem. Until then use `gpio_mapping: adafruit-hat`. Afterwards use `adafruit-hat-pwm`. It costs you onboard audio, which this project does not use.
+**A soldering mod you can ignore.** Guides for this board mention a "quality" mode that joins GPIO4 to GPIO18 with a soldered wire. It only removes an occasional flicker. This project is set up for the no-solder mode, `gpio_mapping: adafruit-hat`. If flicker bothers you, `--isolate-cpu` ([below](#10-settings-that-must-match-the-hardware)) is the software fix to try.
 
 ### Power
 
@@ -123,13 +122,13 @@ In practice, lyrics on black should draw a small fraction of that, and the brigh
 |---|---|---|---|
 | **Black diffusion acrylic** | Soft dots, deep black when off | Low | The pick. Flat on the panel it mostly cuts glare. Held 3 to 6 mm off, dots start to blend |
 | Laser-cut grid | Each LED becomes a crisp square | High | The best-looking for pixel art and text. Needs laser access and a cut that matches 4.00 mm exactly. Put a thin diffuser on top |
-| Frosted film or tracing paper | Milky and glowing | Very low | Costs almost nothing, but black turns gray in a lit room. Great for finding the gap you like before buying acrylic |
+| Frosted film or tracing paper | Milky and glowing | Very low | Costs almost nothing, but black turns gray in a lit room. Scissors are all it needs |
 
-With two 4749 sheets there is a seam where the panels meet. If that bothers you, order one custom piece of black LED acrylic, about 20.2 x 5.1 inches, from a plastics shop.
+With two 4749 sheets there is a seam where the panels meet. If that bothers you, a plastics shop can cut one piece of black LED acrylic to size for you, about 20.2 x 5.1 inches.
 
 ### Optional
 
-- **Frame.** A shadow-box frame at least 1.5 inches deep, or two strips of wood across the panel backs. Leave gaps at the top and bottom for air.
+- **Frame.** Not needed. See [Stand it up](#8-stand-it-up). A ready-made shadow-box frame at least 1.5 inches deep also works, with its back left open for air.
 - **Fan.** Not needed at these brightness levels. A stick-on heatsink set for the Pi (~$5) is plenty, unless you seal the box.
 - **Real-time clock.** Skip it. The Pi sets its clock over Wi-Fi, and the only mode that shows the time also needs Wi-Fi for the weather.
 
@@ -138,7 +137,7 @@ With two 4749 sheets there is a seam where the panels meet. If that bothers you,
 - **A 12V supply.** The plug fits. The HAT should block it, but nothing else will.
 - **WS2812 or "NeoPixel" matrices.** They look alike in photos and work completely differently. You want the word HUB75.
 - **Outdoor panels.** Marked 1/8 or 1/4 scan. Far too bright indoors, and they need extra settings.
-- **A 64x64 panel with no plan for the E line.** It needs a fifth address wire. On the HAT that means bridging the "E" pads to "8" with solder.
+- **A 64x64 panel.** It needs a fifth address wire, and on the HAT that means soldering.
 - **Two panels from different sellers.** Different chips and visibly different colors.
 - **A Pi Zero 2 W without a header.** The plain W needs 40 joints soldered. Get the WH.
 - **An ESP32 matrix board.** Good products, but they cannot run this Python code.
@@ -162,35 +161,30 @@ Lay both panels face down on a towel. You are looking for:
 2. **The words**, if they agree with the arrow.
 3. **Try it.** A panel fed through its output stays dark or shows noise. It does no harm. Swap the ribbon to the other side.
 
-Labels are sometimes wrong, so if the arrow says one thing and nothing lights up, try the other socket before suspecting anything else. When you find the input, mark it with tape.
+Labels are sometimes wrong, so if the arrow says one thing and nothing lights up, try the other socket before suspecting anything else. When you find the input, mark it with a sticker or a pen.
 
 Turn both panels so their arrows point the same way. They stay that way.
 
-### 2. Test the supply by itself
+### 2. Check the supply
 
-1. Plug the 5V 10A brick into the wall, and into nothing else.
-2. Multimeter on DC volts, red probe inside the barrel plug, black on the outside.
-3. You want **+4.9 to +5.3V**. A minus sign means the plug's polarity is reversed: do not use it. Around 12V means it is the wrong brick.
-4. Unplug it.
-
-Then plug it into the HAT, with the HAT attached to nothing. The green LED by the jack should light. Unplug.
+1. Read the label on the brick. Output must say **5V** and 10A. If it says 12V, it is the wrong one. Do not use it.
+2. Plug the brick into the HAT, with the HAT attached to nothing, then into the wall. The **green light by the jack** should come on, which means the HAT is getting good 5V power.
+3. No green light? Stop there and get the brick replaced. Otherwise unplug it.
 
 ### 3. Wire panel power
 
-The panel has a 4-pin plug-in power connector. The **screw terminals are on the HAT**.
+This is the only step that needs the screwdriver. Do it slowly, because it is the one place where a mistake can damage a panel.
 
-1. The cable in the box has a white 4-pin plug on one end. The other end is usually fork-shaped spade lugs, red and black.
-2. **Red is 5V and black is ground.** Do not trust the color alone. Look at the panel, where the pins are printed VCC and GND, and check that red lands on VCC.
-3. Loosen the HAT's two terminal screws. Put **both red wires under +** and **both black wires under -**. If two lugs do not fit, cut them off, strip 7 mm, twist the matching pair together and clamp that.
-4. Tighten, then tug each wire hard. A loose one gets hot.
-5. No bare metal should reach the other terminal.
-6. Multimeter on continuity: touch + and -. It must **not** hold a steady beep. A short chirp is just capacitors charging. A steady beep is a short. Find it before going further.
-
-**Wire gauge.** The supplied cables are fine. For your own, use 18 AWG for each panel's pair, and 16 AWG for any wire carrying both. Keep runs under two feet. Thin or long wires show up as dim, reddish areas at the far end.
+1. Each panel comes with a red and black power cable. One end is a white plug. The other end is usually two flat metal forks. **If yours ends in anything else, stop and ask before cutting anything.** The right adapter is cheaper than a bad splice.
+2. Push the white plug into the panel. Look at the letters printed beside it: **red must be at VCC and black at GND**.
+3. If one cable has two white plugs, use that one cable for both panels.
+4. On the HAT, loosen the two screws on the terminal block. **Red forks go under +, black forks under -.** With two cables, lay the two red forks flat on top of each other, one flipped over, and do the same with the black ones.
+5. Tighten firmly, then tug each wire. None should move. A loose one gets hot.
+6. Look closely, with your phone's flashlight. No metal from the red side may touch the black side, not even a stray strand.
 
 ### 4. Mount the HAT on the Pi
 
-1. Stick the kit's heatsinks on the Pi's chips. If the HAT would touch them, push the riser that came with the HAT onto the Pi's pins first. Leave the case off.
+1. Stick the kit's heatsinks on the Pi's chips. They peel and stick. If the HAT would touch them, push the riser that came with the HAT onto the Pi's pins first. Leave the case off, and rest the Pi on cardboard or plastic, never on metal or on the back of a panel.
 2. Hold the HAT over the Pi, so the board covers the Pi rather than hanging off the side. All 40 pins line up with the 40 holes.
 3. Look from both ends. Being off by one row is the classic mistake, and it can kill the Pi.
 4. Press down evenly until it sits flush.
@@ -223,7 +217,7 @@ The panel has a 4-pin plug-in power connector. The **screw terminals are on the 
 1. Ribbon 1 goes from the HAT's 16-pin socket to panel 1's **IN**.
 2. Ribbon 2 goes from panel 1's **OUT** to panel 2's **IN**. That is all chaining is. Panel 2's OUT stays empty.
 3. Each plug has a bump that fits a notch in the socket, and one red stripe on the ribbon marking pin 1. Some sockets have no notch. Then the stripe goes to the corner marked with a small triangle or "1".
-4. Keep ribbon 1 short, 12 inches or less, and away from the power wires.
+4. Use the ribbons that came in the boxes. Keep ribbon 1 away from the power wires.
 5. With one panel, leave out ribbon 2 and set `chain: 1`.
 
 If the picture comes out upside down, set `pixel_mapper: "Rotate:180"`. If the two halves are swapped, swap which panel comes first in the chain.
@@ -249,7 +243,19 @@ Follow steps 1 to 3 of [Set up the Pi](../README.md#set-up-the-pi) in the README
 
 **To shut down:** `sudo poweroff`, wait ten seconds, unplug the brick, then unplug USB-C.
 
-### 8. When something is wrong
+### 8. Stand it up
+
+Get it working flat on a table first. Then pick one. None of these needs drilling or a frame.
+
+- **Lean it.** Stand both panels side by side on a shelf, desk or picture ledge, leaning back against the wall. Reusable putty under the edges stops them sliding.
+- **Stick it to steel.** Magnet feet turn by hand into the threaded holes in the panel backs, and hold to a fridge, filing cabinet or steel board.
+- **Keep the pair lined up** with a strip of strong tape across the join at the back, over plastic only. Do not cover any circuit board or connector.
+
+Leave the Pi beside or behind the panels with air around it, resting on something that is not metal.
+
+**Diffuser.** Hold the acrylic to the plastic border with small pieces of clear or double-sided foam tape at the corners. Foam tape about 3 mm thick also gives the small gap that softens the dots.
+
+### 9. When something is wrong
 
 `setup_panels.py` finds the settings in the table for you where it can. By hand, change one thing at a time. To try a setting without saving it: `sudo .venv/bin/python scripts/panel_test.py --set hardware.gpio_slowdown=5`.
 
@@ -260,19 +266,19 @@ Follow steps 1 to 3 of [Set up the Pi](../README.md#set-up-the-pi) in the README
 | Sparkles, garbage, shifting pixels | The Pi 4 is too fast for the panel | `gpio_slowdown: 5`, then 6 |
 | Random lines at boot, gone once the app runs | Normal. Nothing is driving the panel yet | Nothing |
 | Ghosting: faint copies on the row above or below | Rows switch before the last one is fully off | `pwm_lsb_nanoseconds: 200`, up to 300. Or a different `row_address_type` |
-| Some rows dim, or whites turn pink away from the power plug | Voltage drop | Thicker or shorter wires, tighter screws, lower brightness |
+| Some rows dim, or whites turn pink away from the power plug | Voltage drop | Tighter terminal screws, plugs pushed fully in, lower brightness |
 | Top or bottom half dark | One bent pin, a half-seated ribbon, or the wrong `rows` | Reseat and swap the ribbon. Check `rows: 32` |
 | Every other row wrong, or the image squashed or doubled | Wrong scan type | Try `multiplexing: 1`, and up |
-| 64x64 repeats its top half | E line not connected | Solder the HAT's E pad to 8 |
+| 64x64 repeats its top half | E line not connected | Needs soldering, so avoid 64x64 panels with this board |
 | Red and blue swapped | Panel wired in another order | `rgb_sequence: RBG` or `BGR` |
 | One color missing | One bad data wire | New ribbon |
 | Second panel dark | Ribbon 2, or `chain` still 1 | OUT to IN, `chain: 2` |
-| Random flicker | Timing. No GPIO18 mod, or the Pi is busy | The solder mod, then `--isolate-cpu` |
+| Random flicker | Timing. The Pi is busy | `./scripts/install_pi.sh --isolate-cpu` and reboot, then `limit_refresh_hz: 100` |
 | Steady flicker, worse on a phone camera | Refresh rate too low | `gpio_slowdown: 3` if the picture stays clean, then `pwm_bits: 9`, then 8 |
 | Pi reboots when the screen gets bright | Power | Use the official USB-C supply. Check for undervoltage with `vcgencmd get_throttled` (0x0 is good) |
 | Error mentioning `snd_bcm2835` | Sound driver still loaded | Rerun the installer, reboot |
 
-### 9. Settings that must match the hardware
+### 10. Settings that must match the hardware
 
 These live in `config.yaml`. The flag is the name used in the library's docs and demos.
 
@@ -281,7 +287,7 @@ These live in `config.yaml`. The flag is the name used in the library's docs and
 | `display.rows` | `--led-rows` | Height of **one** panel: 32 |
 | `display.cols` | `--led-cols` | Width of **one** panel: 64 |
 | `display.chain` | `--led-chain` | Panels in a row: 2 |
-| `hardware.gpio_mapping` | `--led-gpio-mapping` | `adafruit-hat`, or `adafruit-hat-pwm` after the solder mod. `regular` for Electrodragon |
+| `hardware.gpio_mapping` | `--led-gpio-mapping` | `adafruit-hat`. Not `adafruit-hat-pwm`, which needs a soldered wire |
 | `hardware.gpio_slowdown` | `--led-slowdown-gpio` | 4, Adafruit's advice for a Pi 4. Raise it if you see garbage. If the picture is clean, 3 or 2 may refresh faster |
 | `hardware.pwm_bits` | `--led-pwm-bits` | 11 has the smoothest color. Each step down refreshes faster. Below 8 you see banding |
 | `hardware.pwm_lsb_nanoseconds` | `--led-pwm-lsb-nanoseconds` | 130. Higher fixes ghosting and slows refresh |

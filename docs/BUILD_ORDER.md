@@ -29,12 +29,13 @@ The software here is already written, so "in transit" time is for learning it, c
 - Brightness and night brightness. The simulator only hints at these
 - Dark colors. Very dim shades that show on a monitor can vanish on LEDs
 - Final `offset_ms`, if your speakers add delay. Bluetooth often adds 150 to 250 ms, which needs a negative offset
-- The solder mod, the diffuser gap, and mounting
+- The diffuser gap, and where it stands
 
 ## The day the parts show up
 
 **Unpack**
 - [ ] Two panels with matching part numbers on the back
+- [ ] A small screwdriver, and a way to plug the microSD card into your computer
 - [ ] Two ribbons and two power cables in the panel boxes
 - [ ] The brick's label says 5V, not 12V
 - [ ] The Pi's supply is USB-C, 5.1V
@@ -43,13 +44,12 @@ The software here is already written, so "in transit" time is for learning it, c
 - [ ] SD card flashed with Raspberry Pi OS Lite 64-bit, SSH and Wi-Fi set
 - [ ] `./scripts/send_to_pi.sh YOU@ledboard.local` finished, with only the Pi plugged in
 - [ ] `check_setup.py` on the Pi says "All good"
-- [ ] Brick measures 4.9 to 5.3V with the right polarity
 - [ ] HAT's green LED lights with only the brick connected
 
 **Wiring, everything unplugged**
-- [ ] Input socket found on each panel and marked with tape
+- [ ] Input socket found on each panel and marked with a sticker or pen
 - [ ] Red on + and VCC, black on - and GND
-- [ ] No steady beep between + and -
+- [ ] Every power wire passes a tug, and no metal from red touches black
 - [ ] HAT seated on all 40 pins, checked from both ends
 - [ ] HAT to panel 1 IN, panel 1 OUT to panel 2 IN
 
@@ -63,5 +63,5 @@ The software here is already written, so "in transit" time is for learning it, c
 - [ ] Real music shows real lyrics
 - [ ] `sudo systemctl enable --now lyric-matrix`
 - [ ] Reboot, and it starts by itself
-- [ ] Diffuser and frame on
-- [ ] A week later, if you still want less flicker: solder mod, then `--isolate-cpu`
+- [ ] Diffuser on, and the display standing where you want it
+- [ ] A week later, if you still want less flicker: `./scripts/install_pi.sh --isolate-cpu`

@@ -41,7 +41,7 @@ display:
     fade_minutes: 10
 
 hardware:
-  gpio_mapping: adafruit-hat   # adafruit-hat-pwm once you solder GPIO4 to GPIO18
+  gpio_mapping: adafruit-hat   # the no-solder setting for the Adafruit HAT
   gpio_slowdown: 4             # Adafruit's advice for a Pi 4. 2 or 3 may refresh faster
   pwm_bits: 11                 # lower means faster refresh, coarser color
   pwm_lsb_nanoseconds: 130     # raise it if you see ghosting
