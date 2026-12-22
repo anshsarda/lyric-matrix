@@ -1,0 +1,224 @@
+# lyric-matrix
+
+An LED matrix that shows time-synced lyrics (or just the title and artist) while Spotify plays, and drifts through ten animated scenes when it doesn't.
+
+![Lyrics and all ten ambient modes, as drawn by the simulator](docs/preview.png)
+
+- [docs/HARDWARE.md](docs/HARDWARE.md): what to buy and why, wiring step by step, troubleshooting
+- [docs/BUILD_ORDER.md](docs/BUILD_ORDER.md): what to do while parts ship, and a checklist for the day they arrive
+
+## Try it now
+
+No hardware or accounts needed. Python 3.11 or newer.
+
+```
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+python -m lyric_matrix --sim --demo
+```
+
+A window opens with an ambient mode. After eight seconds a made-up song starts and lyrics take over.
+
+| Key | Does |
+|---|---|
+| Right arrow | Next mode |
+| P | Play or pause the demo song |
+| D | Toggle a diffuser look |
+| + and - | Brightness |
+| S | Save a screenshot |
+| Q | Quit |
+
+Useful flags: `--mode koi_pond` stays on one mode, `--size 64x64` tries another panel shape, `--headless --seconds 60` runs with no window, and `--set spotify.show=title` tries any setting without saving it.
+
+## Parts
+
+The config defaults are set for exactly these. Reasoning and alternatives are in [docs/HARDWARE.md](docs/HARDWARE.md).
+
+| Part | Price, December 2026 |
+|---|---|
+| 2x Adafruit 2278 panel, 64x32, 4 mm pitch | $79.90 |
+| Adafruit RGB Matrix HAT + RTC (2345) | $24.95 |
+| 5V 10A supply for the panels (Adafruit 658) | $29.95 |
+| Raspberry Pi 4 1GB kit with its USB-C supply and heatsinks | $57.65 |
+| SanDisk Ultra 32GB microSD | $13.95 |
+| **Total** | **$206.40** |
+| Optional: 2x black diffusion acrylic (Adafruit 4749), M3 hardware (4685) | $28.85 |
+
+## Wiring
+
+```
+5V 10A brick --> HAT barrel jack           USB-C 5.1V --> Pi 4 (always, even with the brick on)
+                 HAT + --> red wire of BOTH panels (VCC)
+                 HAT - --> black wire of BOTH panels (GND)
+                 HAT HUB75 --ribbon--> Panel 1 IN,  Panel 1 OUT --ribbon--> Panel 2 IN
+```
+
+Unplug **both** supplies before touching anything. The HAT can feed the Pi from the panel supply, so pulling USB-C alone does not turn it off. Follow the [step by step](docs/HARDWARE.md#part-2-putting-it-together) the first time.
+
+## Set up Spotify
+
+1. You need **Spotify Premium**. Since February 2026, Spotify requires it for personal API apps.
+2. At [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) create an app. Choose Web API, and set the redirect URI to exactly `http://127.0.0.1:8888/callback`. Spotify no longer accepts `localhost`.
+3. `cp config.example.yaml config.yaml`, then fill in `client_id` and `client_secret`.
+4. `python scripts/spotify_auth.py` opens a browser. Log in, and it saves `data/spotify_token.json`.
+5. `python scripts/check_setup.py` checks the login, then `python -m lyric_matrix --sim` and play something.
+
+**You will have to log in again about every six months.** Refresh tokens reportedly now expire six months after you authorize, and using them does not extend that. The log warns you from about five and a half months. If it lapses, the top-right pixel blinks red and the ambient modes carry on. Rerun step 4, then `./scripts/send_to_pi.sh USER@HOST --push-config`.
+
+## Set up the Pi
+
+**1. Write the SD card.** In Raspberry Pi Imager pick Raspberry Pi 4, then Raspberry Pi OS **Lite (64-bit)**, listed under "Raspberry Pi OS (other)". On the Customisation screens set the hostname to `ledboard`, a username, your time zone and Wi-Fi, and turn on SSH.
+
+**2. Install, with one command from your computer.** The Pi only needs USB-C power for this. No panels yet.
+
+```
+./scripts/send_to_pi.sh YOU@ledboard.local
+```
+
+It copies the project (with your `config.yaml` and Spotify login), installs everything and restarts the Pi.
+
+**3. Check it.** On the Pi (`ssh YOU@ledboard.local`, then `cd lyric-matrix`):
+
+```
+.venv/bin/python scripts/check_setup.py
+```
+
+Every line says `ok`, or says `FIX` and how.
+
+**4. Connect the panels** by following [the wiring steps](docs/HARDWARE.md#part-2-putting-it-together), then:
+
+```
+sudo .venv/bin/python scripts/setup_panels.py
+```
+
+It shows patterns, asks what you see, and works out the color order, timing and rotation for your panels. If something is wired wrong it says what to check.
+
+**5. Start it**, now and at every boot:
+
+```
+sudo systemctl enable --now lyric-matrix
+```
+
+To send code changes later, run step 2 again. It leaves the Pi's `config.yaml` alone, because step 4 saved your panel settings there. Add `--push-config` to replace it and the Spotify login with your computer's copies.
+
+```
+journalctl -u lyric-matrix -f                    # watch the log
+sudo systemctl restart lyric-matrix              # after editing config.yaml on the Pi
+```
+
+The service starts as root because the panel library needs hardware timers, then switches to the owner of `config.yaml`.
+
+## Settings
+
+Everything is in `config.yaml`, and [config.example.yaml](config.example.yaml) explains each line. Anything you leave out uses the default. The ones you are likely to touch:
+
+| Setting | When |
+|---|---|
+| `spotify.show` | `lyrics`, or `title` for only the song title (lavender) and artist (deep blue) |
+| `lyrics.offset_ms` | Lyrics late: positive. Early: negative. Bluetooth speakers usually need about -200 |
+| `display.brightness`, `display.night` | Comfort, and dimming on a schedule |
+| `display.max_amps` | Caps power draw. Raise it only with wiring that can take it |
+| `rotation.dwell_seconds`, `rotation.order` | Pace and order. Add `dwell_seconds` under a mode to change just that one |
+| `modes.<name>.enabled` | Turn a mode off |
+| `weather.latitude`, `weather.longitude` | Your location |
+| `hardware.gpio_slowdown` | Garbage or sparkles: raise it by one. Clean but flickery: lower it |
+| `hardware.pwm_lsb_nanoseconds` | Ghosting: raise it |
+| `hardware.pwm_bits` | Visible flicker: lower it |
+
+The [troubleshooting table](docs/HARDWARE.md#8-when-something-is-wrong) covers the rest.
+
+## Write your own mode
+
+Make a file in `lyric_matrix/modes/`. That is the whole installation. Save this as `plasma.py`:
+
+```python
+"""Slow rolling plasma."""
+import numpy as np
+
+from ..color import gradient, lookup
+from .base import Mode
+
+
+class Plasma(Mode):
+    name = "plasma"                   # used in config.yaml and with --mode
+    defaults = {"speed": 1.0}         # override under modes.plasma
+
+    def setup(self):
+        self.time = 0.0
+        self.palette = gradient([(0.0, (10, 0, 60)), (0.5, (230, 30, 120)), (1.0, (255, 200, 90))])
+
+    def update(self, dt):
+        self.time += dt * self.settings["speed"]
+
+    def render(self, canvas):
+        waves = np.sin(self.X * 0.15 + self.time) + np.sin((self.X + self.Y) * 0.1 - self.time * 0.7)
+        canvas.put(lookup(self.palette, waves * 0.25 + 0.5))
+```
+
+Run it with `python -m lyric_matrix --sim --mode plasma`. It joins the end of the rotation until you place it in `rotation.order`.
+
+What you have to work with:
+
+- `self.width`, `self.height`, and `self.X`, `self.Y`: arrays holding every pixel's coordinates
+- `self.settings`, `self.dwell`, `self.rng`, `self.main_font`, `self.small_font`
+- `self.services.artwork.last()`, `.weather.current()`, `.playback.snapshot()`: live data that never blocks
+- `canvas.put(image)`, `canvas.text(font, text, x, y, color)`, `canvas.paste(image, x, y)`
+- `draw.py` for soft-edged shapes, `noise.py` for Perlin textures
+
+Rules that keep it smooth on a Pi:
+
+1. No loops over pixels. Work on whole numpy arrays.
+2. Do slow work in `setup()`. It runs in the background while the last mode is still showing.
+3. Never touch the network or disk in `update()` or `render()`. If you need new data, copy how `services/weather.py` does it and have `can_run()` return False until it arrives.
+4. Move things by `dt`, not by frame.
+5. Reset everything in `setup()`, because the same object is reused each time around.
+
+A crash is logged, and that mode sits out for a minute, then longer each time. To check a mode's look and cost without a window: `python scripts/preview_modes.py --mode plasma`.
+
+## How it works
+
+```
+Spotify poller ----> PlaybackState --+
+LRCLIB + disk cache -> LyricsService -+--> modes --> ModeManager --> power limit --> panels
+Album art ----------> ArtworkService -+    (read     (transitions,                   or simulator
+Open-Meteo ---------> WeatherService -+     only)     crash handling)
+   background threads                      render thread, 60fps
+```
+
+- **Sync.** Spotify is polled once a second. Each reported position is pinned to the local clock, shifted by half the round trip, and counted forward between polls. Drift over 250 ms, a seek, a pause or a new track jumps to the new position. Smaller drift is eased out so lines never hop.
+- **Failures.** 401 refreshes the token and retries. 429 waits as long as `Retry-After` says. Lost network backs off, and after 12 seconds without a good poll the lyrics give way to ambient modes. A frozen render loop is restarted by systemd.
+- **Lyrics source.** Anything with a `fetch(track)` method can replace LRCLIB. Add it to `PROVIDERS` in `services/lyrics.py`.
+
+```
+lyric_matrix/
+  app.py            wiring and the render loop
+  manager.py        which mode is on screen, transitions, crash handling
+  modes/            one file per mode
+  services/         spotify, lyrics, artwork, weather, demo
+  display/          panels, simulator
+  canvas.py fonts.py draw.py color.py noise.py transitions.py brightness.py config.py logs.py
+scripts/            send_to_pi, install_pi, check_setup, setup_panels, panel_test, spotify_auth, preview_modes
+systemd/            the boot service
+tests/              pytest
+```
+
+Run the tests with `python -m pytest`. GitHub runs them too, against the same panel library the Pi installs.
+
+## Committing from your computer
+
+`config.yaml` and `data/` are gitignored, so your secrets stay out. To make sure commits here use your personal account and not a work one:
+
+```
+./scripts/check_git_identity.sh YOUR_GITHUB_NAME you@personal.com "Your Name"          # just look
+./scripts/check_git_identity.sh YOUR_GITHUB_NAME you@personal.com "Your Name" --fix    # set it for this repo only
+```
+
+It never changes your global git config.
+
+## Known limits
+
+- This has not run on real panels yet. The settings are checked against the real library, but the first power-on is the real test.
+- The bitmap fonts cover Latin, Greek and Cyrillic. Songs in Japanese, Korean, Chinese and similar scripts show the title card instead.
+- Lyrics timing is only as good as what someone uploaded to LRCLIB.
+- Podcasts are treated as nothing playing.

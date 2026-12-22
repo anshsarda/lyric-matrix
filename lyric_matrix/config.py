@@ -1,0 +1,119 @@
+"""Load config.yaml on top of config.example.yaml, which holds every default."""
+from __future__ import annotations
+
+import logging
+import os
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Iterable
+
+import yaml
+
+from .services.lyrics import PROVIDERS
+from .transitions import STYLES
+
+log = logging.getLogger(__name__)
+
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+DEFAULTS_PATH = PROJECT_DIR / "config.example.yaml"
+
+
+class ConfigError(Exception):
+    """The config file has a mistake the user needs to fix."""
+
+
+class Section(dict):
+    """A dict that also allows config.display.brightness."""
+
+    def __getattr__(self, key: str) -> Any:
+        try:
+            return self[key]
+        except KeyError:
+            raise AttributeError(f"no config key {key!r}") from None
+
+
+def _to_section(value: Any) -> Any:
+    if isinstance(value, dict):
+        return Section({k: _to_section(v) for k, v in value.items()})
+    return value
+
+
+def _merge(base: dict, override: dict, path: str = "") -> dict:
+    merged = dict(base)
+    for key, value in override.items():
+        where = f"{path}{key}"
+        # New keys are fine under modes. Anywhere else they are likely typos.
+        if key not in base and not where.startswith("modes."):
+            log.warning("unknown_config_key", extra={"key": where})
+        if isinstance(base.get(key), dict):
+            if value is None:
+                continue  # "vinyl:" with nothing under it
+            if not isinstance(value, dict):
+                raise ConfigError(f"{where} should contain settings, got {value!r}")
+            merged[key] = _merge(base[key], value, f"{where}.")
+        else:
+            merged[key] = value
+    return merged
+
+
+def parse_override(text: str) -> dict:
+    """Turn "hardware.gpio_slowdown=3" into {"hardware": {"gpio_slowdown": 3}}."""
+    where, separator, value = text.partition("=")
+    if not separator or "." not in where:
+        raise ConfigError(f"--set needs section.key=value, got {text!r}")
+    nested: Any = yaml.safe_load(value) if value else ""
+    for key in reversed(where.split(".")):
+        nested = {key: nested}
+    return nested
+
+
+def load_config(path: Path | None = None, overrides: Iterable[str] = ()) -> Section:
+    defaults = yaml.safe_load(DEFAULTS_PATH.read_text())
+    path = path or PROJECT_DIR / "config.yaml"
+    user: dict = {}
+    if path.exists():
+        try:
+            user = yaml.safe_load(path.read_text()) or {}
+        except yaml.YAMLError as error:
+            raise ConfigError(f"{path} is not valid YAML: {error}") from error
+        if not isinstance(user, dict):
+            raise ConfigError(f"{path} should be a list of sections like `display:`")
+    else:
+        log.warning("config_missing_using_defaults", extra={"path": str(path)})
+
+    merged = _merge(defaults, user)
+    for text in overrides:
+        merged = _merge(merged, parse_override(text))
+    config = _to_section(merged)
+    config.spotify["client_id"] = os.environ.get("SPOTIFY_CLIENT_ID") or config.spotify.client_id
+    config.spotify["client_secret"] = os.environ.get("SPOTIFY_CLIENT_SECRET") or config.spotify.client_secret
+
+    data = Path(config.paths.data)
+    config.paths["data"] = data if data.is_absolute() else PROJECT_DIR / data
+    config["source_path"] = path
+    _validate(config)
+    return config
+
+
+def _validate(config: Section) -> None:
+    def require(ok: bool, message: str) -> None:
+        if not ok:
+            raise ConfigError(message)
+
+    display = config.display
+    for key in ("rows", "cols", "chain", "parallel", "fps"):
+        require(isinstance(display[key], int) and display[key] > 0, f"display.{key} must be a positive whole number")
+    require(1 <= display.brightness <= 100, "display.brightness must be 1 to 100")
+    require(1 <= display.night.brightness <= 100, "display.night.brightness must be 1 to 100")
+    for key in ("start", "end"):
+        try:
+            datetime.strptime(str(display.night[key]), "%H:%M")
+        except ValueError:
+            raise ConfigError(f'display.night.{key} must look like "22:30", with quotes') from None
+    require(config.rotation.dwell_seconds > 0, "rotation.dwell_seconds must be above 0")
+    require(config.weather.units in ("fahrenheit", "celsius"), "weather.units must be fahrenheit or celsius")
+    require(config.spotify.poll_seconds >= 0.5, "spotify.poll_seconds must be at least 0.5")
+    require(config.spotify.show in ("lyrics", "title"), "spotify.show must be lyrics or title")
+    styles = [*STYLES, "random"]
+    require(config.transitions.style in styles, f"transitions.style must be one of {', '.join(styles)}")
+    require(config.lyrics.provider in PROVIDERS, f"lyrics.provider must be one of {', '.join(PROVIDERS)}")

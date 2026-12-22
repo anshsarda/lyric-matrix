@@ -1,0 +1,21 @@
+# scripts/install_pi.sh fills in @PROJECT@ and installs this.
+[Unit]
+Description=LED matrix lyrics and ambient display
+After=network.target sound.target
+
+[Service]
+# Starts as root because the panel library needs the hardware timers. Once they
+# are set up it switches to whoever owns config.yaml (hardware.run_as_user).
+Type=notify
+NotifyAccess=main
+WorkingDirectory=@PROJECT@
+ExecStart=@PROJECT@/.venv/bin/python -m lyric_matrix
+Environment=PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=5
+# The render loop checks in every 5 seconds. If it freezes, systemd restarts it.
+WatchdogSec=30
+TimeoutStartSec=60
+
+[Install]
+WantedBy=multi-user.target

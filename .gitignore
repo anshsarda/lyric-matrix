@@ -1,0 +1,9 @@
+config.yaml
+data/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+previews/
+screenshot-*.png
+.DS_Store

@@ -1,0 +1,111 @@
+# Copy this to config.yaml and edit it. config.yaml is gitignored because it
+# holds your Spotify secret. Anything you delete falls back to these defaults.
+
+spotify:
+  enabled: true
+  show: lyrics             # lyrics, or title for just the song title and artist
+  client_id: ""            # from developer.spotify.com/dashboard
+  client_secret: ""        # or set SPOTIFY_CLIENT_ID / SPOTIFY_CLIENT_SECRET
+  redirect_uri: "http://127.0.0.1:8888/callback"   # must match the dashboard exactly
+  poll_seconds: 1.0        # raise this if the log shows spotify_rate_limited
+  pause_grace_seconds: 3.0 # how long a pause lasts before ambient modes return
+  stale_seconds: 12.0      # give up on lyrics after this long without a good poll
+
+lyrics:
+  provider: lrclib
+  offset_ms: 0             # positive shows lyrics earlier, negative later
+  prefetch_next: true
+
+weather:
+  latitude: 37.7749
+  longitude: -122.4194
+  units: fahrenheit        # fahrenheit or celsius
+  refresh_minutes: 10
+
+display:
+  rows: 32                 # height of ONE panel        (--led-rows)
+  cols: 64                 # width of ONE panel         (--led-cols)
+  chain: 2                 # panels in a row            (--led-chain)
+  parallel: 1              # leave at 1 on the HAT      (--led-parallel)
+  brightness: 60           # 1 to 100
+  fps: 60
+  max_amps: 5.0            # dims frames that would draw more than this. 0 disables
+  # Full-white draw of one panel. Adafruit lists 4 A for this panel but sizes
+  # supplies at 0.12 A per pixel of width. The higher figure keeps the cap honest.
+  panel_amps: 7.7
+  night:
+    enabled: false
+    start: "22:30"
+    end: "07:00"
+    brightness: 15
+    fade_minutes: 10
+
+hardware:
+  gpio_mapping: adafruit-hat   # adafruit-hat-pwm once you solder GPIO4 to GPIO18
+  gpio_slowdown: 4             # Adafruit's advice for a Pi 4. 2 or 3 may refresh faster
+  pwm_bits: 11                 # lower means faster refresh, coarser color
+  pwm_lsb_nanoseconds: 130     # raise it if you see ghosting
+  pwm_dither_bits: 0
+  limit_refresh_hz: 0          # e.g. 120 steadies brightness. 0 means no limit
+  rgb_sequence: RGB            # try RBG or GBR if colors are swapped
+  panel_type: ""               # FM6126A if the panel stays dark
+  multiplexing: 0
+  row_address_type: 0
+  pixel_mapper: ""             # e.g. "Rotate:180"
+  rp1_pio: 0                   # Pi 5 only
+  run_as_user: auto            # drop root to this user. auto is the config file's owner
+
+fonts:
+  main: 6x10
+  small: tom-thumb
+
+rotation:
+  dwell_seconds: 90
+  shuffle: false
+  # Enabled modes missing from this list join at the end, so a new mode file
+  # shows up without editing anything here.
+  order: [vinyl, shark, jupiter, cassette, lava_lamp, koi_pond, fire, starfield, aurora, weather_clock]
+
+transitions:
+  style: random            # crossfade, dissolve, wipe, slide, random, cut
+  seconds: 1.2
+  lyrics_seconds: 0.4      # the switch into lyrics is quicker
+
+# Per-mode settings. Every mode accepts `enabled` and `dwell_seconds`. The rest
+# is specific to that mode, and the defaults are at the top of each mode's file.
+modes:
+  spotify_lyrics:
+    title_card_seconds: 4
+    crossfade_ms: 250
+    show_progress: true
+    title_color: [190, 160, 255]   # lavender. Used with spotify.show: title
+    artist_color: [30, 60, 220]    # deep blue
+  vinyl:
+    rpm: 33.333
+  shark:
+    speed: 1.0
+  jupiter:
+    rotation_seconds: 40
+  cassette: {}
+  lava_lamp:
+    speed: 1.0
+  koi_pond:
+    fish: 0                # 0 picks a number that suits the panel
+  fire:
+    intensity: 1.0
+  starfield:
+    stars: 0               # 0 picks a number that suits the panel
+    speed: 1.0
+  aurora:
+    drift: 1.0
+  weather_clock:
+    enabled: true
+    hour_format: 12        # 12 or 24
+    force_condition: ""    # clear, partly, cloudy, fog, rain, snow, thunder: for testing
+
+logging:
+  level: INFO
+  format: text             # text or json
+
+paths:
+  data: data               # tokens, lyrics cache, last album colors

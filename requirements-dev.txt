@@ -1,0 +1,3 @@
+-r requirements.txt
+pygame-ce>=2.4    # the simulator window. Imports as "pygame"
+pytest>=7.0
