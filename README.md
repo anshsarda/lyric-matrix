@@ -24,7 +24,8 @@ A window opens with an ambient mode. After eight seconds a made-up song starts a
 
 | Key | Does |
 |---|---|
-| Right arrow | Next mode |
+| Right arrow | Next screen, even while a song plays |
+| L | Back to lyrics |
 | P | Play or pause the demo song |
 | D | Toggle a diffuser look |
 | + and - | Brightness |
@@ -32,6 +33,27 @@ A window opens with an ambient mode. After eight seconds a made-up song starts a
 | Q | Quit |
 
 Useful flags: `--mode koi_pond` stays on one mode, `--size 64x64` tries another panel shape, `--headless --seconds 60` runs with no window, and `--set spotify.show=title` tries any setting without saving it.
+
+## Control it from your phone
+
+Open **http://ledboard.local:8080** on a phone that is on the same Wi-Fi as the board. If that name does not load, `check_setup.py` on the Pi also prints the address as numbers. Add the page to your home screen and it works like an app.
+
+- **Next screen** and the list of screens work while music plays. A screen you pick from the list stays until you say otherwise.
+- **Back to lyrics** (or **Follow the music**) returns to normal: lyrics during songs, scenes the rest of the time. If you used Next screen, this also happens by itself after ten minutes without music.
+- Brightness, night dimming, lyrics or title only, lyrics timing, how long each screen stays, and which screens take turns.
+- Turn the screen off, restart the Pi, or shut it down safely before you unplug it.
+
+To try it before you have the hardware, run this and open the address it prints. If your computer asks whether Python may accept connections, allow it.
+
+```
+python -m lyric_matrix --sim --demo --phone
+```
+
+Without `--phone`, only your own computer can open the page, at http://127.0.0.1:8080.
+
+Settings you change on the phone are kept in `data/phone.json` and win over `config.yaml`. Delete that file on the Pi and restart to go back. There is no password, so anyone on your Wi-Fi can use the page. It cannot show or change your Spotify keys, your login or the panel wiring settings. `remote.enabled: false` turns it off.
+
+First-time setup and the Spotify login every six months still need your computer.
 
 ## Parts
 
@@ -116,7 +138,7 @@ The service starts as root because the panel library needs hardware timers, then
 
 ## Settings
 
-Everything is in `config.yaml`, and [config.example.yaml](config.example.yaml) explains each line. Anything you leave out uses the default. The ones you are likely to touch:
+The day to day ones are on [the phone page](#control-it-from-your-phone). Everything is in `config.yaml`, and [config.example.yaml](config.example.yaml) explains each line. Anything you leave out uses the default. The ones you are likely to touch:
 
 | Setting | When |
 |---|---|
@@ -198,6 +220,8 @@ Open-Meteo ---------> WeatherService -+     only)     crash handling)
 ```
 lyric_matrix/
   app.py            wiring and the render loop
+  remote.py         the phone page (remote.html) and its power buttons
+  phone_settings.py what the phone page may change, and where it is saved
   manager.py        which mode is on screen, transitions, crash handling
   modes/            one file per mode
   services/         spotify, lyrics, artwork, weather, demo

@@ -69,6 +69,8 @@ jobs:
           [ "$(wc -l </boot/firmware/cmdline.txt)" = 1 ] && [ "$(grep -o isolcpus /boot/firmware/cmdline.txt | wc -l)" = 1 ]
           [ "$(stat -c '%U %a' config.yaml)" = "pi 600" ]
           grep -q "^ExecStart=/home/pi/lyric-matrix/.venv/bin/python" /etc/systemd/system/lyric-matrix.service
+          sudo -u pi sudo -nl /usr/bin/systemctl poweroff
+          visudo -c
           rm /usr/local/bin/systemctl && apt-get install -y systemd >/dev/null
           systemd-analyze verify /etc/systemd/system/lyric-matrix.service
       - name: Run the tests with what it installed

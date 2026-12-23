@@ -65,6 +65,13 @@ rotation:
   # Enabled modes missing from this list join at the end, so a new mode file
   # shows up without editing anything here.
   order: [vinyl, shark, jupiter, cassette, lava_lamp, koi_pond, fire, starfield, aurora, weather_clock]
+  skip: []                 # leave these out, like [fire, shark]. They can still be picked by hand
+
+# The page for your phone: http://ledboard.local:8080. What you change there is
+# saved in data/phone.json and wins over this file. Delete that file to undo it all.
+remote:
+  enabled: true
+  port: 8080
 
 transitions:
   style: random            # crossfade, dissolve, wipe, slide, random, cut

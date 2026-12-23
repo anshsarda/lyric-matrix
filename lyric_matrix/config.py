@@ -11,6 +11,7 @@ from typing import Any, Iterable
 
 import yaml
 
+from . import phone_settings
 from .services.lyrics import PROVIDERS
 from .transitions import STYLES
 
@@ -84,14 +85,15 @@ def load_config(path: Path | None = None, overrides: Iterable[str] = ()) -> Sect
         log.warning("config_missing_using_defaults", extra={"path": str(path)})
 
     merged = _merge(defaults, user)
+    data = PROJECT_DIR / merged["paths"]["data"]      # an absolute path stays as it is
+    merged = _merge(merged, phone_settings.load(data))
     for text in overrides:
         merged = _merge(merged, parse_override(text))
     config = _to_section(merged)
     config.spotify["client_id"] = os.environ.get("SPOTIFY_CLIENT_ID") or config.spotify.client_id
     config.spotify["client_secret"] = os.environ.get("SPOTIFY_CLIENT_SECRET") or config.spotify.client_secret
 
-    data = Path(config.paths.data)
-    config.paths["data"] = data if data.is_absolute() else PROJECT_DIR / data
+    config.paths["data"] = PROJECT_DIR / config.paths.data
     config["source_path"] = path
     _validate(config)
     return config
@@ -136,6 +138,8 @@ def _validate(config: Section) -> None:
     require(config.rotation.dwell_seconds > 0, "rotation.dwell_seconds must be above 0")
     require(config.weather.units in ("fahrenheit", "celsius"), "weather.units must be fahrenheit or celsius")
     require(config.spotify.poll_seconds >= 0.5, "spotify.poll_seconds must be at least 0.5")
+    port = config.remote.port
+    require(isinstance(port, int) and 1024 <= port <= 65535, "remote.port must be 1024 to 65535")
     require(config.spotify.show in ("lyrics", "title"), "spotify.show must be lyrics or title")
     styles = [*STYLES, "random"]
     require(config.transitions.style in styles, f"transitions.style must be one of {', '.join(styles)}")

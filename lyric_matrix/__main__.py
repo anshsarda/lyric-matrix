@@ -9,6 +9,7 @@ from .app import App
 from .config import ConfigError, load_config
 from .display import Display, MemoryDisplay
 from .logs import setup_logging
+from .remote import local_address, system_power
 
 
 def parse_size(text: str) -> tuple[int, int]:
@@ -32,6 +33,8 @@ def main() -> None:
     parser.add_argument("--headless", action="store_true", help="run with no output, for testing")
     parser.add_argument("--set", action="append", default=[], metavar="SECTION.KEY=VALUE",
                         help="override one setting for this run, like spotify.show=title")
+    parser.add_argument("--phone", action="store_true",
+                        help="let phones on your Wi-Fi open the control page while using --sim")
     parser.add_argument("--seconds", type=float, default=0, help="stop after this long")
     args = parser.parse_args()
 
@@ -45,6 +48,8 @@ def main() -> None:
     panel = config.display
     width, height = args.size or (panel.cols * panel.chain, panel.rows * panel.parallel)
     display: Display
+    # On a computer, only that computer can open the control page unless you say --phone.
+    remote_host, power = "0.0.0.0" if args.phone else "127.0.0.1", None
     if args.headless:
         display = MemoryDisplay(width, height)
     elif args.sim:
@@ -55,10 +60,14 @@ def main() -> None:
         try:
             from .display.hardware import HardwareDisplay
             display = HardwareDisplay(config)
+            remote_host, power = "0.0.0.0", system_power
         except ImportError:
             sys.exit("The rgbmatrix library is not installed. On the Pi, run scripts/install_pi.sh.\n"
                      "On a computer, add --sim to use the simulator.")
-    App(config, display, demo=args.demo, only_mode=args.mode).run(args.seconds)
+    app = App(config, display, demo=args.demo, only_mode=args.mode, remote_host=remote_host, power=power)
+    if args.phone and app.remote_port:
+        print(f"\nOn your phone, on the same Wi-Fi, open  http://{local_address()}:{app.remote_port}\n")
+    app.run(args.seconds)
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import logging
+import socket
 import subprocess
 import sys
 import time
@@ -19,6 +20,7 @@ import requests
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from lyric_matrix.config import PROJECT_DIR, ConfigError, load_config                         # noqa: E402
+from lyric_matrix.remote import local_address                                              # noqa: E402
 from lyric_matrix.services.lyrics import PROVIDERS                                         # noqa: E402
 from lyric_matrix.services.playback import Track                                          # noqa: E402
 from lyric_matrix.services.spotify import AuthRequired, SpotifyClient, SpotifyError, TokenStore  # noqa: E402
@@ -64,7 +66,7 @@ def throttle_problem(text: str) -> str:
     return ""
 
 
-def check_pi(report: Report, model: str) -> None:
+def check_pi(report: Report, model: str, port: int) -> None:
     print("\nRaspberry Pi")
     report.check("Pi 4" in model, "Model", model, "These settings are for a Pi 4. See the Pi 5 and Zero notes in docs/HARDWARE.md.")
     report.check(importlib.util.find_spec("rgbmatrix") is not None, "Panel library", "",
@@ -78,6 +80,10 @@ def check_pi(report: Report, model: str) -> None:
     report.note("Time zone", f"{time.strftime('%Z, %H:%M')}. If that is wrong: sudo raspi-config, Localisation")
     state = output_of("systemctl", "is-enabled", "lyric-matrix") or "not installed"
     report.note("Starts at boot", f"{state}, {output_of('systemctl', 'is-active', 'lyric-matrix') or 'unknown'} now")
+
+    if report.check(output_of("sudo", "-nl", "/usr/bin/systemctl", "poweroff") != "", "Phone page can shut down the Pi", "",
+                    "Run ./scripts/install_pi.sh again."):
+        report.note("On your phone", f"http://{socket.gethostname()}.local:{port} or http://{local_address()}:{port}")
 
 
 def check_network(report: Report, config) -> None:
@@ -142,7 +148,7 @@ def main() -> None:
     model_file = Path("/proc/device-tree/model")
     model = model_file.read_text().strip("\0\n") if model_file.exists() else ""
     if "Raspberry Pi" in model:
-        check_pi(report, model)
+        check_pi(report, model, config.remote.port)
     check_network(report, config)
     check_spotify(report, config)
 

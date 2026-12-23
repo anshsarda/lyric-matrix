@@ -9,7 +9,8 @@ from . import Display
 
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
-KEYS_HELP = "right: next mode | p: play/pause demo | d: diffuser | +/-: brightness | s: screenshot | q: quit"
+KEYS_HELP = ("right: next screen | l: back to lyrics | p: play/pause demo | d: diffuser | "
+             "+/-: brightness | s: screenshot | q: quit")
 
 
 class SimulatorDisplay(Display):
@@ -39,8 +40,8 @@ class SimulatorDisplay(Display):
 
     def events(self) -> list[str]:
         pg = self._pygame
-        names = {pg.K_RIGHT: "next", pg.K_SPACE: "next", pg.K_p: "play_pause", pg.K_q: "quit", pg.K_ESCAPE: "quit",
-                 pg.K_EQUALS: "brighter", pg.K_PLUS: "brighter", pg.K_MINUS: "dimmer"}
+        names = {pg.K_RIGHT: "next", pg.K_SPACE: "next", pg.K_l: "auto", pg.K_p: "play_pause",
+                 pg.K_q: "quit", pg.K_ESCAPE: "quit", pg.K_EQUALS: "brighter", pg.K_PLUS: "brighter", pg.K_MINUS: "dimmer"}
         found = []
         for event in pg.event.get():
             if event.type == pg.QUIT:

@@ -135,3 +135,95 @@ def test_single_mode_stays(config, clock):
     manager = build(config, clock, only)
     run(manager, clock, 5)
     assert manager.current is only and only.log == ["setup"]
+
+
+def music(config, clock):
+    a, b, lyrics = make("a"), make("b"), make("lyrics", priority=100)
+    manager = build(config, clock, a, b, lyrics)
+    run(manager, clock, 1)
+    assert manager.current is lyrics
+    return manager, a, b, lyrics
+
+
+def test_skip_leaves_lyrics_and_auto_brings_them_back(config, clock):
+    manager, a, b, lyrics = music(config, clock)
+    manager.skip()
+    run(manager, clock, 1)
+    assert manager.current is a
+    manager.skip()
+    run(manager, clock, 1)
+    assert manager.current is b
+    run(manager, clock, 5.5)
+    assert manager.current is a       # still rotating, still no lyrics
+    manager.auto()
+    run(manager, clock, 1)
+    assert manager.current is lyrics
+
+
+def test_a_picked_screen_stays_through_music_and_dwell(config, clock):
+    manager, a, b, lyrics = music(config, clock)
+    manager.show("b")
+    run(manager, clock, 12)
+    assert manager.current is b
+    b.ready = False                   # it can no longer run, so do not go dark
+    run(manager, clock, 1)
+    assert manager.current is lyrics
+    b.ready = True
+    run(manager, clock, 1)
+    assert manager.current is b
+    manager.skip()                    # next goes to the next screen, not to lyrics
+    run(manager, clock, 1)
+    assert manager.current is a
+    manager.show("lyrics")
+    run(manager, clock, 1)
+    assert manager.current is lyrics
+    manager.show("no such screen")
+    run(manager, clock, 1)
+    assert manager.current is lyrics
+
+
+def test_lyrics_return_by_themselves_only_after_a_long_break(config, clock):
+    manager, a, b, lyrics = music(config, clock)
+    manager.skip()
+    run(manager, clock, 1)
+    lyrics.ready = False
+    run(manager, clock, 60, dt=1)
+    lyrics.ready = True
+    run(manager, clock, 1)
+    assert manager.current is not lyrics      # a short pause does not undo the choice
+    lyrics.ready = False
+    run(manager, clock, 700, dt=2)
+    lyrics.ready = True
+    run(manager, clock, 1)
+    assert manager.current is lyrics
+
+
+def test_hidden_modes_leave_the_rotation_but_can_be_picked(config, clock):
+    a, b, c = make("a"), make("b"), make("c")
+    manager = build(config, clock, a, b, c)
+    run(manager, clock, 1)
+    manager.hide(["a", "b"])
+    run(manager, clock, 1)
+    assert manager.current is c       # leaves a hidden screen at once
+    run(manager, clock, 12)
+    assert manager.current is c
+    manager.show("b")
+    run(manager, clock, 1)
+    assert manager.current is b
+    manager.auto()
+    manager.hide(["a", "b", "c"])     # hiding everything must not leave a dark board
+    run(manager, clock, 1)
+    seen = {manager.current.name for _ in range(20) if run(manager, clock, 1) is not None}
+    assert seen == {"a", "b", "c"}
+
+
+def test_next_without_music_does_not_keep_the_next_song_away(config, clock):
+    a, b, lyrics = make("a"), make("b"), make("lyrics", priority=100)
+    lyrics.ready = False
+    manager = build(config, clock, a, b, lyrics)
+    run(manager, clock, 1)
+    manager.skip()
+    run(manager, clock, 1)
+    lyrics.ready = True
+    run(manager, clock, 1)
+    assert manager.current is lyrics

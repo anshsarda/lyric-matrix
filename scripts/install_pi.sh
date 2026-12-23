@@ -57,6 +57,11 @@ chmod 600 "$PROJECT/config.yaml"
 mkdir -p "$PROJECT/data"
 sed "s|@PROJECT@|$PROJECT|g" "$PROJECT/systemd/lyric-matrix.service" \
   | sudo tee /etc/systemd/system/lyric-matrix.service >/dev/null
+# Lets the phone page restart or shut down the Pi, and nothing else.
+echo "$(id -un) ALL=(root) NOPASSWD: /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff" \
+  | sudo tee /etc/sudoers.d/lyric-matrix >/dev/null
+sudo chmod 440 /etc/sudoers.d/lyric-matrix
+sudo visudo -cqf /etc/sudoers.d/lyric-matrix || { sudo rm /etc/sudoers.d/lyric-matrix; echo "Could not set up the phone page's power buttons." >&2; }
 sudo systemctl daemon-reload
 
 cat <<EOF

@@ -6,7 +6,7 @@ The software here is already written, so "in transit" time is for learning it, c
 
 **Day 1: see it run**
 1. Follow "Try it now" in the README. `--sim --demo` needs no accounts.
-2. Press the right arrow through all ten modes. Press D to see roughly what a diffuser does.
+2. Press the right arrow through all ten modes, or add `--phone` and do it from your phone. Press D to see roughly what a diffuser does.
 
 **Day 2: your own music**
 1. Follow "Set up Spotify" in the README, then run `--sim` without `--demo`.
@@ -63,5 +63,6 @@ The software here is already written, so "in transit" time is for learning it, c
 - [ ] Real music shows real lyrics
 - [ ] `sudo systemctl enable --now lyric-matrix`
 - [ ] Reboot, and it starts by itself
+- [ ] `http://ledboard.local:8080` opens on your phone and changes the screen
 - [ ] Diffuser on, and the display standing where you want it
 - [ ] A week later, if you still want less flicker: `./scripts/install_pi.sh --isolate-cpu`
