@@ -12,6 +12,8 @@ An LED matrix that shows time-synced lyrics (or just the title and artist) while
 No hardware or accounts needed. Check `python3 --version` first: it must be 3.11 or newer, and the one that comes with a Mac is often older. If so, install a current one from [python.org](https://www.python.org/downloads/).
 
 ```
+git clone https://github.com/anshsarda/lyric-matrix
+cd lyric-matrix
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
@@ -63,15 +65,15 @@ Unplug **both** supplies before touching anything. The HAT can feed the Pi from 
 
 1. You need **Spotify Premium**. Since February 2026, Spotify requires it for personal API apps.
 2. At [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) create an app. Choose Web API, and set the redirect URI to exactly `http://127.0.0.1:8888/callback`. Spotify no longer accepts `localhost`.
-3. `cp config.example.yaml config.yaml`, then fill in `client_id` and `client_secret`.
+3. `cp config.example.yaml config.yaml`, then fill in `client_id` and `client_secret`. While you are there, set `latitude` and `longitude` under `weather` to your own, since the default is San Francisco.
 4. `python scripts/spotify_auth.py` opens a browser. Log in, and it saves `data/spotify_token.json`.
 5. `python scripts/check_setup.py` checks the login, then `python -m lyric_matrix --sim` and play something.
 
-**You will have to log in again about every six months.** Refresh tokens reportedly now expire six months after you authorize, and using them does not extend that. The log warns you from about five and a half months. If it lapses, the top-right pixel blinks red and the ambient modes carry on. Rerun step 4, then `./scripts/send_to_pi.sh USER@HOST --push-config`.
+**You will have to log in again about every six months.** [Spotify ends every login](https://developer.spotify.com/blog/2026-06-18-refresh-token-expiration) six months after you approve it, however often it is used. The log warns you from about five and a half months. If it lapses, the top-right pixel blinks red and the ambient modes carry on. Rerun step 4, then `./scripts/send_to_pi.sh YOU@ledboard.local --push-login`.
 
 ## Set up the Pi
 
-**1. Write the SD card.** In [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (version 2 or newer) pick Raspberry Pi 4, then Raspberry Pi OS **Lite (64-bit)**, listed under "Raspberry Pi OS (other)". On the Customisation screens set the hostname to `ledboard`, a username, your time zone and Wi-Fi, and turn on SSH.
+**1. Write the SD card.** In [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (version 2 or newer) pick Raspberry Pi 4, then Raspberry Pi OS **Lite (64-bit)**, listed under "Raspberry Pi OS (other)". On the Customisation screens set the hostname to `ledboard`, a username, your time zone and Wi-Fi, and turn on SSH. The Wi-Fi must be the kind that only asks for a password. Networks with a login page, or a username, will not work this way. A phone hotspot does.
 
 **2. Install, with one command from your computer.** Put the card in the Pi and plug in only its USB-C power. No panels yet. Give it five minutes for its first start. The Pi's password is the one you chose in Imager, and nothing shows while you type it.
 
@@ -103,7 +105,7 @@ It shows patterns, asks what you see, and works out the color order, timing and 
 sudo systemctl enable --now lyric-matrix
 ```
 
-To send code changes later, run step 2 again. It leaves the Pi's `config.yaml` alone, because step 4 saved your panel settings there. Add `--push-config` to replace it and the Spotify login with your computer's copies.
+To send code changes later, run step 2 again. It leaves the Pi's `config.yaml` alone, because step 4 saved your panel settings there. `--push-login` sends a new Spotify login. `--push-config` replaces the Pi's `config.yaml` with your computer's, and then step 4 needs doing again.
 
 ```
 journalctl -u lyric-matrix -f                    # watch the log

@@ -5,10 +5,14 @@ Run it on a computer with a browser:
 
     python scripts/spotify_auth.py
 
-Then copy data/spotify_token.json to the same place on the Pi. To run it on the
+Then send it to the Pi:
+
+    ./scripts/send_to_pi.sh you@ledboard.local --push-login
+
+To run it on the
 Pi itself, forward the port from your computer first, then open the printed link:
 
-    ssh -L 8888:127.0.0.1:8888 pi@your-pi.local
+    ssh -L 8888:127.0.0.1:8888 you@ledboard.local
     python scripts/spotify_auth.py --no-browser
 """
 from __future__ import annotations

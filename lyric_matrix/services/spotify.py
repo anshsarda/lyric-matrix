@@ -22,7 +22,7 @@ TOKEN_URL = "https://accounts.spotify.com/api/token"
 SCOPES = "user-read-currently-playing user-read-playback-state"
 TIMEOUT = (3.05, 6)
 
-# Refresh tokens are reported to expire about six months after you authorize,
+# Refresh tokens expire six months after you authorize,
 # and refreshing does not extend that. Warn a couple of weeks early.
 REAUTH_WARNING_SECONDS = 165 * 24 * 3600
 

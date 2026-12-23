@@ -111,12 +111,12 @@ def check_spotify(report: Report, config) -> None:
     store = TokenStore(config.paths.data / "spotify_token.json")
     if not report.check(store.load() is not None, "Saved login", "",
                         "Run scripts/spotify_auth.py on your computer, then send it over with "
-                        "./scripts/send_to_pi.sh USER@HOST --push-config"):
+                        "./scripts/send_to_pi.sh YOU@ledboard.local --push-login"):
         return
     try:
         track, _, playing, _ = SpotifyClient(spotify.client_id, spotify.client_secret, store).currently_playing()
     except AuthRequired as error:
-        report.check(False, "Login works", str(error), "Run scripts/spotify_auth.py again.")
+        report.check(False, "Login works", str(error), "Run scripts/spotify_auth.py on your computer again, then send_to_pi.sh with --push-login.")
     except SpotifyError as error:
         report.check(False, "Login works", str(error), "Usually temporary. Try again in a minute.")
     else:

@@ -7,10 +7,9 @@ The software here is already written, so "in transit" time is for learning it, c
 **Day 1: see it run**
 1. Follow "Try it now" in the README. `--sim --demo` needs no accounts.
 2. Press the right arrow through all ten modes. Press D to see roughly what a diffuser does.
-3. Compare `--size 128x32`, `64x64` and `64x32` before the order is too late to change.
 
 **Day 2: your own music**
-1. Create the Spotify app, run the auth script, and run `--sim` without `--demo`.
+1. Follow "Set up Spotify" in the README, then run `--sim` without `--demo`.
 2. Play something with clear vocals and set `lyrics.offset_ms`. Test pausing, seeking and skipping.
 3. Play something obscure, to see the unsynced and title-card fallbacks.
 

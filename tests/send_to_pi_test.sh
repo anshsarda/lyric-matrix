@@ -49,7 +49,11 @@ expect lyric-matrix/data/spotify_token.json one "an update must keep the Pi's lo
 [ ! -e "$FAKE_PI/lyric-matrix/lyric_matrix/modes/old_mode.py" ] || { echo "FAILED: deleted modes should go"; exit 1; }
 [ -d "$FAKE_PI/lyric-matrix/.venv" ] && [ -d "$FAKE_PI/lyric-matrix/data/lyrics" ] || { echo "FAILED: lost Pi files"; exit 1; }
 
+./scripts/send_to_pi.sh me@pi --push-login >/dev/null
+expect lyric-matrix/data/spotify_token.json two "--push-login should replace the login"
+expect lyric-matrix/config.yaml "tuned: on the pi" "--push-login must keep the Pi's config"
+
 ./scripts/send_to_pi.sh me@pi --push-config >/dev/null
 expect lyric-matrix/config.yaml "from: laptop" "--push-config should replace the config"
-expect lyric-matrix/data/spotify_token.json two "--push-config should replace the login"
+expect lyric-matrix/data/spotify_token.json two "--push-config should not undo the login"
 echo "send_to_pi.sh behaves"
