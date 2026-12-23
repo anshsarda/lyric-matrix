@@ -16,6 +16,7 @@ log = logging.getLogger(__name__)
 
 FIRST_QUARANTINE = 60.0
 LONGEST_QUARANTINE = 3600.0
+MUSIC_GAP = 600.0     # after this long with no music, lyrics may take over again
 
 
 class ModeManager:
@@ -51,7 +52,11 @@ class ModeManager:
         self._last_ambient = self._rotation[-1] if self._rotation else ""
         self._quarantine: dict[str, tuple[int, float]] = {}   # name -> (crashes, until)
         self._skip_requested = False
-        self.locked = ""          # set to a mode name to stay on it
+        self._hidden: set[str] = set(config.rotation.skip)
+        self.pinned = ""          # a screen someone picked. It stays until auto()
+        self.browsing = False     # someone moved off the lyrics, so keep them away
+        self._music_at = float("-inf")
+        self.locked = ""          # like pinned, but from the command line, and it never falls back to another
 
     # ---- public ---------------------------------------------------------
 
@@ -61,8 +66,44 @@ class ModeManager:
         return self._draw(dt)
 
     def skip(self) -> None:
-        """Move to the next ambient mode now."""
+        """Move to the next ambient mode now, even from lyrics."""
+        self.pinned = self.locked = ""
+        self.browsing = any(m.priority > 0 and self._usable(m) for m in self._modes.values())
         self._skip_requested = True
+
+    def show(self, name: str) -> None:
+        """Stay on one screen until skip() or auto(). Picking lyrics is the same as auto()."""
+        if name in self._rotation:
+            self.pinned, self.locked = name, ""
+            self._skip_requested = False
+        elif name in self._modes:
+            self.auto()
+
+    def auto(self) -> None:
+        """Back to normal: lyrics while music plays, otherwise the rotation."""
+        self.pinned, self.locked, self.browsing = "", "", False
+
+    def hide(self, names: list[str]) -> None:
+        """Leave these out of the rotation. They can still be picked with show()."""
+        self._hidden = set(names)
+        target = self._target()
+        if target is not None and target.name in self._hidden and not self.pinned:
+            self._skip_requested = True
+
+    @property
+    def modes(self) -> list[Mode]:
+        return list(self._modes.values())
+
+    @property
+    def screens(self) -> list[str]:
+        """Every screen someone can pick, lyrics first."""
+        return [m.name for m in self._modes.values() if m.priority > 0] + list(self._rotation)
+
+    @property
+    def showing(self) -> str:
+        """The screen we are on, or heading for."""
+        target = self._target()
+        return target.name if target else ""
 
     def close(self) -> None:
         for mode in (self.current, self.incoming):
@@ -107,6 +148,13 @@ class ModeManager:
 
         priority = [m for m in self._modes.values() if m.priority > 0 and self._usable(m)]
         if priority:
+            self._music_at = self._clock()
+        elif self._clock() - self._music_at > MUSIC_GAP:
+            self.browsing = False
+
+        if self.pinned and self._usable(self._modes[self.pinned]):
+            return self._modes[self.pinned]
+        if priority and not self.browsing:
             return max(priority, key=lambda m: m.priority)
 
         target = self._target()
@@ -122,8 +170,10 @@ class ModeManager:
         if not self._rotation:
             return None
         start = self._rotation.index(self._last_ambient) + 1
-        for step in range(len(self._rotation)):
-            mode = self._modes[self._rotation[(start + step) % len(self._rotation)]]
+        order = self._rotation[start:] + self._rotation[:start]
+        # Hidden modes go last, so they only run when nothing else can.
+        for name in sorted(order, key=lambda name: name in self._hidden):
+            mode = self._modes[name]
             if self._usable(mode):
                 if mode is self.current:
                     self._elapsed = 0.0    # nothing else can run, so stay

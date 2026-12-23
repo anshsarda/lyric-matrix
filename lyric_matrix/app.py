@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import logging
 import os
+import queue
 import signal
 import socket
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from typing import Callable
 
 import numpy as np
 
@@ -17,6 +19,9 @@ from .display import Display
 from .fonts import load_font
 from .manager import ModeManager
 from .modes import Mode, Services, discover
+from .phone_settings import PhoneSettings
+from .phone_code import PhoneCode
+from .remote import RemoteControl, local_address
 from .services.artwork import ArtworkService
 from .services.demo import DemoLyrics, DemoPlayer
 from .services.lyrics import PROVIDERS, LyricsCache, LyricsService
@@ -31,7 +36,8 @@ STATS_SECONDS = 60
 
 
 class App:
-    def __init__(self, config: Section, display: Display, demo: bool = False, only_mode: str = ""):
+    def __init__(self, config: Section, display: Display, demo: bool = False, only_mode: str = "",
+                 listener: socket.socket | None = None, name: str = "", power: Callable[[str], str] | None = None):
         self.config = config
         self.display = display
         self._pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix="fetch")
@@ -51,9 +57,22 @@ class App:
         self._brightness_offset = 0
         self._running = True
 
+        self._commands: queue.SimpleQueue[tuple[str, str]] = queue.SimpleQueue()
+        self._phone = PhoneSettings(config)
+        self._power = power         # restarts or shuts down the Pi. None on a computer
+        self._notice = ""           # a problem to show on the phone page
+        self._dark = False          # someone turned the screen off
+        self._remote: RemoteControl | None = None
+        self._code: PhoneCode | None = None
+        if listener:
+            self._remote = RemoteControl(listener, self.status, self._commands.put)
+            if self._remote.for_phones:
+                self._code = PhoneCode(display.width, display.height, load_font(config.fonts.small),
+                                       self._remote.port, name, local_address)
+
     def _build_services(self, demo: bool) -> Services:
         config, data = self.config, self.config.paths.data
-        playback = PlaybackState()
+        playback = self._playback = PlaybackState()
         thumbnail = min(self.display.height, self.display.width)
         artwork = ArtworkService(self._pool, thumbnail, data / ("demo_album.json" if demo else "last_album.json"))
         weather = WeatherService(config.weather.latitude, config.weather.longitude, config.weather.units,
@@ -69,9 +88,12 @@ class App:
         if config.spotify.enabled and config.spotify.client_id:
             store = TokenStore(data / "spotify_token.json")
             client = SpotifyClient(config.spotify.client_id, config.spotify.client_secret, store)
-            listeners = [artwork.request] if config.spotify.show == "title" else [lyrics.request, artwork.request]
+            def fetch_lyrics(track):
+                if config.spotify.show == "lyrics":     # checked per song, because the phone page can change it
+                    lyrics.request(track)
+
             self._poller = SpotifyPoller(client, playback, config.spotify.poll_seconds, config.lyrics.prefetch_next,
-                                         on_track=listeners)
+                                         on_track=[fetch_lyrics, artwork.request])
             self._workers.append(self._poller)
         else:
             log.warning("spotify_off", extra={"reason": "no client_id in config.yaml, or spotify.enabled is false"})
@@ -83,6 +105,8 @@ class App:
         signal.signal(signal.SIGTERM, lambda *_: self.stop())
         for worker in self._workers:
             worker.start()
+        if self._remote:
+            self._remote.start()
         notify_systemd("READY=1")
 
         frame_time = 1 / self.config.display.fps
@@ -118,10 +142,14 @@ class App:
 
         level = self._schedule.level_at(datetime.now()) + self._brightness_offset
         level = max(1, min(100, level))
+        code = self._code.frame() if self._code else None
+        self.display.solid = code is not None
+        if code is not None:
+            frame = code
         if level != self._brightness:
             self._brightness = level
             self.display.set_brightness(level)
-        frame = self._limiter.apply(frame, level)
+        frame = np.zeros_like(frame) if self._dark and code is None else self._limiter.apply(frame, level)
         self.display.show(frame)
         return frame
 
@@ -132,23 +160,74 @@ class App:
         notify_systemd("STOPPING=1")
         for worker in self._workers:
             worker.stop()
+        if self._remote:
+            self._remote.stop()
         self.manager.close()
+        self._phone.save()
         self._pool.shutdown(wait=False, cancel_futures=True)
         self.display.close()
         log.info("stopped")
 
     def _handle_keys(self) -> None:
-        for event in self.display.events():
+        events = [(event, "") for event in self.display.events()]
+        while not self._commands.empty():       # from the phone page, which runs on another thread
+            events.append(self._commands.get())
+        for event, value in events:
+            self._notice = ""
+            if event in ("next", "auto", "show", "screen_on"):
+                self._dark = False
+            if self._code and event == "code":
+                self._code.show()
+            elif self._code and event in ("next", "auto", "show", "opened"):
+                self._code.hide()
             if event == "quit":
                 self.stop()
             elif event == "next":
                 self.manager.skip()
+            elif event == "auto":
+                self.manager.auto()
+            elif event == "show":
+                self.manager.show(value)
+            elif event == "screen_off":
+                self._dark = True
+            elif event == "set":
+                self._change_setting(*value)
+            elif event in ("restart", "shutdown"):
+                self._pool.submit(self._use_power, event)
             elif event == "play_pause" and self._demo:
                 self._demo.toggle()
             elif event == "brighter":
-                self._brightness_offset += 5
+                self._brightness_offset = min(self._brightness_offset + 5, 95)
             elif event == "dimmer":
-                self._brightness_offset -= 5
+                self._brightness_offset = max(self._brightness_offset - 5, -95)
+
+    def _change_setting(self, name: str, value) -> None:
+        """The phone page changed a setting. Use it now, and after a restart."""
+        self._phone.change(name, value)
+        self._pool.submit(self._phone.save)
+        if name == "rotation.skip":
+            self.manager.hide(value)
+        for mode in self.manager.modes:
+            own = self.config.modes.get(mode.name) or {}
+            if name == "rotation.dwell_seconds" and "dwell_seconds" not in own:
+                mode.dwell = float(value)
+            elif name in ("spotify.show", "lyrics.offset_ms") and mode.priority > 0:
+                mode.settings[name.partition(".")[2]] = value
+
+    def _use_power(self, action: str) -> None:
+        self._notice = self._power(action) if self._power else "That button works on the finished board."
+
+    def status(self) -> dict:
+        """What the phone page shows. Called from its thread, so it only reads."""
+        manager, now = self.manager, self._playback.snapshot()
+        song = f"{now.track.name} by {now.track.artist}" if now.track and now.is_playing else ""
+        pinned = manager.pinned or manager.locked
+        notice = self._notice
+        if self._poller and self._poller.auth_required.is_set():
+            notice = "Spotify needs you to log in again, from your computer. The README says how."
+        return {"screens": manager.screens, "showing": manager.showing, "pinned": pinned,
+                "auto": not pinned and not manager.browsing, "dark": self._dark, "song": song,
+                "notice": notice, "settings": self._phone.values()}
 
     @staticmethod
     def _mark_login_needed(frame: np.ndarray) -> np.ndarray:

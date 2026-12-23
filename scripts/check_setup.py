@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import logging
+import socket
 import subprocess
 import sys
 import time
@@ -19,10 +20,13 @@ import requests
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from lyric_matrix.config import PROJECT_DIR, ConfigError, load_config                         # noqa: E402
+from lyric_matrix.remote import local_address                                              # noqa: E402
+from lyric_matrix.services.lyrics import PROVIDERS                                         # noqa: E402
+from lyric_matrix.services.playback import Track                                          # noqa: E402
 from lyric_matrix.services.spotify import AuthRequired, SpotifyClient, SpotifyError, TokenStore  # noqa: E402
 
-SITES = {"Spotify": "https://api.spotify.com", "Lyrics (LRCLIB)": "https://lrclib.net",
-         "Weather (Open-Meteo)": "https://api.open-meteo.com"}
+SITES = {"Spotify": "https://api.spotify.com", "Weather (Open-Meteo)": "https://api.open-meteo.com"}
+TEST_SONG = Track("", "Never Gonna Give You Up", "Rick Astley", "Whenever You Need Somebody", 213_000)
 
 
 class Report:
@@ -62,7 +66,7 @@ def throttle_problem(text: str) -> str:
     return ""
 
 
-def check_pi(report: Report, model: str) -> None:
+def check_pi(report: Report, model: str, port: int) -> None:
     print("\nRaspberry Pi")
     report.check("Pi 4" in model, "Model", model, "These settings are for a Pi 4. See the Pi 5 and Zero notes in docs/HARDWARE.md.")
     report.check(importlib.util.find_spec("rgbmatrix") is not None, "Panel library", "",
@@ -77,8 +81,13 @@ def check_pi(report: Report, model: str) -> None:
     state = output_of("systemctl", "is-enabled", "lyric-matrix") or "not installed"
     report.note("Starts at boot", f"{state}, {output_of('systemctl', 'is-active', 'lyric-matrix') or 'unknown'} now")
 
+    if report.check(output_of("sudo", "-nl", "/usr/bin/systemctl", "poweroff") != "", "Phone page can shut down the Pi", "",
+                    "Run ./scripts/install_pi.sh again."):
+        end = "" if port == 80 else f":{port}"
+        report.note("On your phone", f"http://{socket.gethostname()}.local{end} or http://{local_address()}{end}")
 
-def check_network(report: Report) -> None:
+
+def check_network(report: Report, config) -> None:
     print("\nInternet")
     for name, url in SITES.items():
         try:
@@ -86,6 +95,15 @@ def check_network(report: Report) -> None:
             report.check(True, name)
         except requests.RequestException as error:
             report.check(False, name, type(error).__name__, "Check Wi-Fi. The ambient modes still work without it.")
+    if config.spotify.show != "lyrics":
+        return
+    try:
+        lyrics = PROVIDERS[config.lyrics.provider]().fetch(TEST_SONG)
+        lines = len(lyrics.synced) if lyrics else 0
+        report.check(lines > 0, "Lyrics", f"{lines} timed lines for a test song",
+                     "The lyrics site answered but had nothing. Try again later.")
+    except requests.RequestException as error:
+        report.check(False, "Lyrics", type(error).__name__, "The lyrics site may be down. Try again later.")
 
 
 def check_spotify(report: Report, config) -> None:
@@ -95,17 +113,17 @@ def check_spotify(report: Report, config) -> None:
         report.note("Spotify", "turned off in config.yaml")
         return
     if not report.check(bool(spotify.client_id and spotify.client_secret), "App keys", "",
-                        "Put client_id and client_secret in config.yaml. See 'Set up Spotify' in the README."):
+                        "Run scripts/spotify_auth.py on your computer. See 'Set up Spotify' in the README."):
         return
     store = TokenStore(config.paths.data / "spotify_token.json")
     if not report.check(store.load() is not None, "Saved login", "",
                         "Run scripts/spotify_auth.py on your computer, then send it over with "
-                        "./scripts/send_to_pi.sh USER@HOST --push-config"):
+                        "./scripts/send_to_pi.sh YOU@ledboard.local --push-login"):
         return
     try:
         track, _, playing, _ = SpotifyClient(spotify.client_id, spotify.client_secret, store).currently_playing()
     except AuthRequired as error:
-        report.check(False, "Login works", str(error), "Run scripts/spotify_auth.py again.")
+        report.check(False, "Login works", str(error), "Run scripts/spotify_auth.py on your computer again, then send_to_pi.sh with --push-login.")
     except SpotifyError as error:
         report.check(False, "Login works", str(error), "Usually temporary. Try again in a minute.")
     else:
@@ -131,8 +149,8 @@ def main() -> None:
     model_file = Path("/proc/device-tree/model")
     model = model_file.read_text().strip("\0\n") if model_file.exists() else ""
     if "Raspberry Pi" in model:
-        check_pi(report, model)
-    check_network(report)
+        check_pi(report, model, config.remote.port)
+    check_network(report, config)
     check_spotify(report, config)
 
     print(f"\n{report.problems} thing(s) to fix." if report.problems else "\nAll good.")

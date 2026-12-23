@@ -108,3 +108,14 @@ def test_poller_recovers_after_new_login(tmp_path):
     store.save(Token("fresh", "good", time.time() + 3600, time.time()))
     worker.step()
     assert not worker.auth_required.is_set()
+
+
+@pytest.mark.parametrize("answer", [Response(200, None), Response(200, ["not", "an object"])], ids=["login page", "wrong shape"])
+def test_a_wifi_login_page_is_retried_soon(tmp_path, answer):
+    answer.content = b"<html>Welcome to the hotel Wi-Fi"
+    spotify, _ = client(tmp_path, Session([answer, Response(200, PLAYING)]))
+    state = PlaybackState()
+    poller = SpotifyPoller(spotify, state, 1.0, False, [])
+    assert poller.step() == 2.0
+    poller.step()
+    assert state.snapshot().is_playing

@@ -7,14 +7,14 @@ import yaml
 
 from lyric_matrix.app import build_modes
 from lyric_matrix.canvas import Canvas
-from lyric_matrix.config import DEFAULTS_PATH, ConfigError, load_config
+from lyric_matrix.config import DEFAULTS_PATH, ConfigError, load_config, set_value
 from lyric_matrix.modes import Services
 from lyric_matrix.services.playback import PlaybackState, Track
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 from check_setup import throttle_problem       # noqa: E402
-from setup_panels import PanelSetup, Stop, set_value  # noqa: E402
+from setup_panels import PanelSetup, Stop  # noqa: E402
 
 HARDWARE = {"panel_type": "", "rgb_sequence": "RGB", "gpio_slowdown": 4, "pixel_mapper": ""}
 
@@ -92,6 +92,11 @@ def test_saving_into_a_short_config():
     text = set_value("display:\n  chain: 1\n", "hardware", "gpio_slowdown", 5)
     text = set_value(text, "hardware", "pixel_mapper", "")
     assert yaml.safe_load(text) == {"display": {"chain": 1}, "hardware": {"gpio_slowdown": 5, "pixel_mapper": ""}}
+
+
+def test_saving_a_key_that_looks_like_a_number():
+    text = set_value(DEFAULTS_PATH.read_text(), "spotify", "client_secret", "12345678e10")
+    assert yaml.safe_load(text)["spotify"]["client_secret"] == "12345678e10"
 
 
 def test_overrides(tmp_path):

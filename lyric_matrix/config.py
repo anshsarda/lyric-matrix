@@ -1,14 +1,17 @@
 """Load config.yaml on top of config.example.yaml, which holds every default."""
 from __future__ import annotations
 
+import json
 import logging
 import os
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable
 
 import yaml
 
+from . import phone_settings
 from .services.lyrics import PROVIDERS
 from .transitions import STYLES
 
@@ -82,17 +85,39 @@ def load_config(path: Path | None = None, overrides: Iterable[str] = ()) -> Sect
         log.warning("config_missing_using_defaults", extra={"path": str(path)})
 
     merged = _merge(defaults, user)
+    data = PROJECT_DIR / merged["paths"]["data"]      # an absolute path stays as it is
+    merged = _merge(merged, phone_settings.load(data))
     for text in overrides:
         merged = _merge(merged, parse_override(text))
     config = _to_section(merged)
     config.spotify["client_id"] = os.environ.get("SPOTIFY_CLIENT_ID") or config.spotify.client_id
     config.spotify["client_secret"] = os.environ.get("SPOTIFY_CLIENT_SECRET") or config.spotify.client_secret
 
-    data = Path(config.paths.data)
-    config.paths["data"] = data if data.is_absolute() else PROJECT_DIR / data
+    config.paths["data"] = PROJECT_DIR / config.paths.data
     config["source_path"] = path
     _validate(config)
     return config
+
+
+def set_value(text: str, section: str, key: str, value: str | int) -> str:
+    """Change one value in YAML text and keep every comment."""
+    # Quoted, because YAML would read a key like 12e4 as a number.
+    shown = json.dumps(value) if isinstance(value, str) else str(value)
+    lines = text.splitlines()
+    try:
+        start = next(i for i, line in enumerate(lines) if re.match(rf"{section}:\s*(#.*)?$", line))
+    except StopIteration:
+        return "\n".join([*lines, "", f"{section}:", f"  {key}: {shown}", ""])
+    for i in range(start + 1, len(lines)):
+        if re.match(r"\S", lines[i]) and not lines[i].startswith("#"):
+            break       # the next section
+        match = re.match(rf"(\s+{key}:)\s*(\"[^\"]*\"|'[^']*'|[^#\s]*)(\s*)(#.*)?$", lines[i])
+        if match:
+            comment = f"   {match[4]}" if match[4] else ""
+            lines[i] = f"{match[1]} {shown}{comment}"
+            return "\n".join(lines) + "\n"
+    lines.insert(start + 1, f"  {key}: {shown}")
+    return "\n".join(lines) + "\n"
 
 
 def _validate(config: Section) -> None:
@@ -113,6 +138,8 @@ def _validate(config: Section) -> None:
     require(config.rotation.dwell_seconds > 0, "rotation.dwell_seconds must be above 0")
     require(config.weather.units in ("fahrenheit", "celsius"), "weather.units must be fahrenheit or celsius")
     require(config.spotify.poll_seconds >= 0.5, "spotify.poll_seconds must be at least 0.5")
+    port = config.remote.port
+    require(isinstance(port, int) and 0 < port <= 65535, "remote.port must be 1 to 65535")
     require(config.spotify.show in ("lyrics", "title"), "spotify.show must be lyrics or title")
     styles = [*STYLES, "random"]
     require(config.transitions.style in styles, f"transitions.style must be one of {', '.join(styles)}")

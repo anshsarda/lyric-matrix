@@ -9,7 +9,8 @@ from . import Display
 
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
-KEYS_HELP = "right: next mode | p: play/pause demo | d: diffuser | +/-: brightness | s: screenshot | q: quit"
+KEYS_HELP = ("right: next screen | l: back to lyrics | c: phone code | p: play/pause demo | d: diffuser | "
+             "+/-: brightness | s: screenshot | q: quit")
 
 
 class SimulatorDisplay(Display):
@@ -30,7 +31,7 @@ class SimulatorDisplay(Display):
         # Real panels look far brighter than a number like 60% suggests, so
         # only the bottom half of the range is made visibly dimmer here.
         level = min(1.0, 0.25 + 0.75 * self._brightness / 50)
-        image = render_leds(frame * level, self._scale, self._diffuse)
+        image = render_leds(frame * level, self._scale, self._diffuse, self.solid)
         self._pygame.surfarray.blit_array(self._window, image.swapaxes(0, 1))
         self._pygame.display.flip()
 
@@ -39,8 +40,8 @@ class SimulatorDisplay(Display):
 
     def events(self) -> list[str]:
         pg = self._pygame
-        names = {pg.K_RIGHT: "next", pg.K_SPACE: "next", pg.K_p: "play_pause", pg.K_q: "quit", pg.K_ESCAPE: "quit",
-                 pg.K_EQUALS: "brighter", pg.K_PLUS: "brighter", pg.K_MINUS: "dimmer"}
+        names = {pg.K_RIGHT: "next", pg.K_SPACE: "next", pg.K_l: "auto", pg.K_c: "code", pg.K_p: "play_pause",
+                 pg.K_q: "quit", pg.K_ESCAPE: "quit", pg.K_EQUALS: "brighter", pg.K_PLUS: "brighter", pg.K_MINUS: "dimmer"}
         found = []
         for event in pg.event.get():
             if event.type == pg.QUIT:
@@ -76,8 +77,10 @@ def _dot(scale: int, diffuse: bool) -> np.ndarray:
     return _dot_cache[key]
 
 
-def render_leds(frame: np.ndarray, scale: int, diffuse: bool = False) -> np.ndarray:
+def render_leds(frame: np.ndarray, scale: int, diffuse: bool = False, solid: bool = False) -> np.ndarray:
     """Enlarge a frame so that each pixel becomes a scale x scale LED."""
     big = np.repeat(np.repeat(frame.astype(np.float32), scale, axis=0), scale, axis=1)
+    if solid:
+        return np.clip(big, 0, 255).astype(np.uint8)
     dots = np.tile(_dot(scale, diffuse), frame.shape[:2])[..., None]
     return np.clip(big * dots + (0 if diffuse else 9 * dots), 0, 255).astype(np.uint8)

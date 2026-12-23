@@ -155,7 +155,7 @@ class LyricsCache:
     def load(self, track_id: str) -> Lyrics | None:
         """Cached lyrics, an empty Lyrics for a known miss, or None to go fetch."""
         try:
-            entry = json.loads(self._path(track_id).read_text())
+            entry = json.loads(self._path(track_id).read_text(encoding="utf-8"))
             lyrics = Lyrics(tuple((int(ms), line) for ms, line in entry["synced"]),
                             tuple(entry["plain"]), entry["instrumental"])
             expired = not lyrics and not lyrics.instrumental and time.time() - entry["saved_at"] > NOT_FOUND_TTL

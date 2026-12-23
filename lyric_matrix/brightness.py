@@ -17,13 +17,14 @@ def _minutes(text: str) -> int:
 
 class BrightnessSchedule:
     def __init__(self, display: Section):
-        self.day = display.brightness
+        self._display = display      # read every time, because the phone page can change it
         self._night = display.night
 
     def level_at(self, now: datetime) -> int:
         """Brightness percent, fading over `fade_minutes` at each boundary."""
+        day = self._display.brightness
         if not self._night.enabled:
-            return self.day
+            return day
         minute = now.hour * 60 + now.minute + now.second / 60
         start, end = _minutes(self._night.start), _minutes(self._night.end)
         length = (end - start) % DAY
@@ -34,7 +35,7 @@ class BrightnessSchedule:
             darkness = min(into_night / fade, 1.0)
         else:
             darkness = max(1.0 - (into_night - length) / fade, 0.0)
-        return round(self.day + (self._night.brightness - self.day) * darkness)
+        return round(day + (self._night.brightness - day) * darkness)
 
 
 class PowerLimiter:

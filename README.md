@@ -9,9 +9,11 @@ An LED matrix that shows time-synced lyrics (or just the title and artist) while
 
 ## Try it now
 
-No hardware or accounts needed. Python 3.11 or newer.
+No hardware or accounts needed. Check `python3 --version` first: it must be 3.11 or newer, and the one that comes with a Mac is often older. If so, install a current one from [python.org](https://www.python.org/downloads/).
 
 ```
+git clone https://github.com/anshsarda/lyric-matrix
+cd lyric-matrix
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
@@ -22,7 +24,9 @@ A window opens with an ambient mode. After eight seconds a made-up song starts a
 
 | Key | Does |
 |---|---|
-| Right arrow | Next mode |
+| Right arrow | Next screen, even while a song plays |
+| L | Back to lyrics |
+| C | Show the phone code, with `--phone` |
 | P | Play or pause the demo song |
 | D | Toggle a diffuser look |
 | + and - | Brightness |
@@ -30,6 +34,29 @@ A window opens with an ambient mode. After eight seconds a made-up song starts a
 | Q | Quit |
 
 Useful flags: `--mode koi_pond` stays on one mode, `--size 64x64` tries another panel shape, `--headless --seconds 60` runs with no window, and `--set spotify.show=title` tries any setting without saving it.
+
+## Control it from your phone
+
+When the board starts, it shows a code for 30 seconds. Point your phone's camera at it and tap the link. If it does not pick up the code, step back a little. Or type **ledboard.local/** into the phone's browser. The phone must be on the same Wi-Fi as the board. Then add the page to your home screen, and you will not need either again.
+
+To see the code again, use the button at the bottom of the page, or restart the board.
+
+- **Next screen** and the list of screens work while music plays. A screen you pick from the list stays until you say otherwise.
+- **Back to lyrics** (or **Follow the music**) returns to normal: lyrics during songs, scenes the rest of the time. If you used Next screen, this also happens by itself after ten minutes without music.
+- Brightness, night dimming, lyrics or title only, lyrics timing, how long each screen stays, and which screens take turns.
+- Turn the screen off, restart the Pi, or shut it down safely before you unplug it.
+
+To try it before you have the hardware, run this and scan the code in the window, or type **ledsim.local/** (on a Mac). If your computer asks whether Python may accept connections, allow it.
+
+```
+python -m lyric_matrix --sim --demo --phone
+```
+
+Without `--phone`, only your own computer can open the page, at the address http://127.0.0.1:8080.
+
+Settings you change on the phone are kept in `data/phone.json` and win over `config.yaml`. Delete that file on the Pi and restart to go back. There is no password, so anyone on your Wi-Fi can use the page. It cannot show or change your Spotify keys, your login or the panel wiring settings. `remote.enabled: false` turns it off.
+
+First-time setup and the Spotify login every six months still need your computer.
 
 ## Parts
 
@@ -63,17 +90,17 @@ Unplug **both** supplies before touching anything. The HAT can feed the Pi from 
 
 1. You need **Spotify Premium**. Since February 2026, Spotify requires it for personal API apps.
 2. At [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) create an app. Choose Web API, and set the redirect URI to exactly `http://127.0.0.1:8888/callback`. Spotify no longer accepts `localhost`.
-3. `cp config.example.yaml config.yaml`, then fill in `client_id` and `client_secret`.
-4. `python scripts/spotify_auth.py` opens a browser. Log in, and it saves `data/spotify_token.json`.
+3. `python scripts/spotify_auth.py` asks for the Client ID and Client secret from your app's page, then opens a browser for you to approve. It saves the keys in `config.yaml` and the login in `data/`, which git ignores.
+4. In `config.yaml`, set `latitude` and `longitude` under `weather` to your own. The default is San Francisco.
 5. `python scripts/check_setup.py` checks the login, then `python -m lyric_matrix --sim` and play something.
 
-**You will have to log in again about every six months.** Refresh tokens reportedly now expire six months after you authorize, and using them does not extend that. The log warns you from about five and a half months. If it lapses, the top-right pixel blinks red and the ambient modes carry on. Rerun step 4, then `./scripts/send_to_pi.sh USER@HOST --push-config`.
+**You will have to log in again about every six months.** [Spotify ends every login](https://developer.spotify.com/blog/2026-06-18-refresh-token-expiration) six months after you approve it, however often it is used. The log warns you from about five and a half months. If it lapses, the top-right pixel blinks red and the ambient modes carry on. Rerun step 3, then `./scripts/send_to_pi.sh YOU@ledboard.local --push-login`.
 
 ## Set up the Pi
 
-**1. Write the SD card.** In Raspberry Pi Imager pick Raspberry Pi 4, then Raspberry Pi OS **Lite (64-bit)**, listed under "Raspberry Pi OS (other)". On the Customisation screens set the hostname to `ledboard`, a username, your time zone and Wi-Fi, and turn on SSH.
+**1. Write the SD card.** In [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (version 2 or newer) pick Raspberry Pi 4, then Raspberry Pi OS **Lite (64-bit)**, listed under "Raspberry Pi OS (other)". On the Customisation screens set the hostname to `ledboard`, a username, your time zone and Wi-Fi, and turn on SSH. The Wi-Fi must be the kind that only asks for a password. Networks with a login page, or a username, will not work this way. A phone hotspot does.
 
-**2. Install, with one command from your computer.** The Pi only needs USB-C power for this. No panels yet.
+**2. Install, with one command from your computer.** Put the card in the Pi and plug in only its USB-C power. No panels yet. Give it five minutes for its first start. The Pi's password is the one you chose in Imager, and nothing shows while you type it.
 
 ```
 ./scripts/send_to_pi.sh YOU@ledboard.local
@@ -103,7 +130,7 @@ It shows patterns, asks what you see, and works out the color order, timing and 
 sudo systemctl enable --now lyric-matrix
 ```
 
-To send code changes later, run step 2 again. It leaves the Pi's `config.yaml` alone, because step 4 saved your panel settings there. Add `--push-config` to replace it and the Spotify login with your computer's copies.
+To send code changes later, run step 2 again. It leaves the Pi's `config.yaml` alone, because step 4 saved your panel settings there. `--push-login` sends a new Spotify login. `--push-config` replaces the Pi's `config.yaml` with your computer's, and then step 4 needs doing again.
 
 ```
 journalctl -u lyric-matrix -f                    # watch the log
@@ -114,7 +141,7 @@ The service starts as root because the panel library needs hardware timers, then
 
 ## Settings
 
-Everything is in `config.yaml`, and [config.example.yaml](config.example.yaml) explains each line. Anything you leave out uses the default. The ones you are likely to touch:
+The day to day ones are on [the phone page](#control-it-from-your-phone). Everything is in `config.yaml`, and [config.example.yaml](config.example.yaml) explains each line. Anything you leave out uses the default. The ones you are likely to touch:
 
 | Setting | When |
 |---|---|
@@ -196,6 +223,9 @@ Open-Meteo ---------> WeatherService -+     only)     crash handling)
 ```
 lyric_matrix/
   app.py            wiring and the render loop
+  remote.py         the phone page (remote.html) and its power buttons
+  phone_code.py     the code to scan (drawn by qr.py)
+  phone_settings.py what the phone page may change, and where it is saved
   manager.py        which mode is on screen, transitions, crash handling
   modes/            one file per mode
   services/         spotify, lyrics, artwork, weather, demo

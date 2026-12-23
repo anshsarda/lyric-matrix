@@ -8,7 +8,6 @@ Takes about two minutes. It only changes the hardware section of config.yaml.
 from __future__ import annotations
 
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -16,7 +15,7 @@ from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from lyric_matrix.config import PROJECT_DIR, load_config     # noqa: E402
+from lyric_matrix.config import PROJECT_DIR, load_config, set_value     # noqa: E402
 
 MAX_SLOWDOWN = 6
 COLORS = {"r": "red", "g": "green", "b": "blue"}
@@ -113,26 +112,6 @@ class PanelSetup:
     def _check_rows(self) -> None:
         if self._look("ROWS", "Is it one line, moving smoothly down both panels? [y/n]", "yn") == "n":
             raise Stop("See 'When something is wrong' in docs/HARDWARE.md, starting with the ribbon.")
-
-
-def set_value(text: str, section: str, key: str, value) -> str:
-    """Change one value in YAML text and keep every comment."""
-    shown = str(value) if isinstance(value, int) or str(value).isalnum() else f'"{value}"'
-    lines = text.splitlines()
-    try:
-        start = next(i for i, line in enumerate(lines) if re.match(rf"{section}:\s*(#.*)?$", line))
-    except StopIteration:
-        return "\n".join([*lines, "", f"{section}:", f"  {key}: {shown}", ""])
-    for i in range(start + 1, len(lines)):
-        if re.match(r"\S", lines[i]) and not lines[i].startswith("#"):
-            break       # the next section
-        match = re.match(rf"(\s+{key}:)\s*(\"[^\"]*\"|'[^']*'|[^#\s]*)(\s*)(#.*)?$", lines[i])
-        if match:
-            comment = f"   {match[4]}" if match[4] else ""
-            lines[i] = f"{match[1]} {shown}{comment}"
-            return "\n".join(lines) + "\n"
-    lines.insert(start + 1, f"  {key}: {shown}")
-    return "\n".join(lines) + "\n"
 
 
 def show_on_panels(pattern: str, hardware: dict) -> Callable[[], None]:

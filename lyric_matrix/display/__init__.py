@@ -9,6 +9,7 @@ class Display:
 
     width: int
     height: int
+    solid = False     # True while a code to scan is up. The simulator then leaves out the gaps between LEDs
 
     def show(self, frame: np.ndarray) -> None:
         """Put a height x width x 3 uint8 frame on screen."""

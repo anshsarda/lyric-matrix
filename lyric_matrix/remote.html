@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="LED board">
+<title>LED board</title>
+<style>
+  :root { color-scheme: dark; accent-color: #bea0ff; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0 auto; max-width: 30rem; padding: 1.25rem 1.25rem 3rem; background: #111015; color: #eeeaf6;
+         font: 17px/1.4 system-ui, sans-serif; }
+  h1 { font-size: 1.35rem; margin: 0; }
+  h2 { font-size: 1.05rem; margin: 2rem 0 .7rem; }
+  p { margin: .3rem 0; color: #b3adc2; overflow-wrap: anywhere; }
+  #news { min-height: 2.8em; margin-bottom: .8rem; }
+  #notice { color: #ffc27a; margin-bottom: .8rem; }
+  #notice:empty { display: none; }
+  button, select, input[type=time] { font: inherit; color: inherit; background: #24212d; border: 2px solid transparent;
+    border-radius: 12px; min-height: 52px; padding: .6rem .7rem; }
+  button { cursor: pointer; touch-action: manipulation; }
+  button:active { background: #37324a; }
+  button[aria-pressed=true] { border-color: #bea0ff; background: #322b45; }
+  :focus-visible { outline: 3px solid #bea0ff; outline-offset: 2px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .line { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 52px; margin: .4rem 0; }
+  .line input[type=checkbox] { width: 26px; height: 26px; }
+  input[type=range] { width: 100%; height: 44px; margin: 0; }
+  #next { background: #bea0ff; color: #17131f; font-weight: 600; }
+  .step { display: flex; align-items: center; gap: .5rem; }
+  .step button { min-width: 52px; }
+  .step output { min-width: 4.5rem; text-align: center; }
+  details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: #cbb6ff; }
+</style>
+</head>
+<body>
+<h1>LED board</h1>
+<p id="news" role="status">Connecting</p>
+<p id="notice" role="alert"></p>
+
+<div class="grid">
+  <button id="auto">Follow the music</button>
+  <button id="next">Next screen</button>
+</div>
+
+<h2>Stay on one screen</h2>
+<div class="grid" id="screens"></div>
+
+<h2>Brightness</h2>
+<div class="line"><label for="day">Brightness</label><output id="dayText"></output></div>
+<input type="range" id="day" min="1" max="100" data-set="display.brightness">
+<label class="line">Dim at night <input type="checkbox" id="night" data-set="display.night.enabled"></label>
+<div id="nightMore">
+  <label class="line">From <input type="time" data-set="display.night.start"></label>
+  <label class="line">Until <input type="time" data-set="display.night.end"></label>
+  <div class="line"><label for="nightLevel">Night brightness</label><output id="nightLevelText"></output></div>
+  <input type="range" id="nightLevel" min="1" max="100" data-set="display.night.brightness">
+</div>
+
+<h2>While music plays</h2>
+<div class="grid">
+  <button data-show="lyrics">Lyrics</button>
+  <button data-show="title">Title and artist</button>
+</div>
+<div class="line" id="timing">Lyrics timing
+  <span class="step">
+    <button id="later" aria-label="Show lyrics later">&minus;</button>
+    <output id="offset"></output>
+    <button id="earlier" aria-label="Show lyrics earlier">+</button>
+  </span>
+</div>
+
+<h2>While nothing plays</h2>
+<label class="line">Change screen every
+  <select data-set="rotation.dwell_seconds"></select></label>
+<details>
+  <summary>Screens that take turns</summary>
+  <div id="turns"></div>
+</details>
+
+<h2>Power</h2>
+<div class="grid">
+  <button id="dark" style="grid-column: span 2">Turn screen off</button>
+  <button data-power="restart">Restart</button>
+  <button data-power="shutdown">Shut down</button>
+</div>
+<button id="code" style="width: 100%; margin-top: 2rem">Show the code for another phone</button>
+<p>Shut down before you unplug the board.</p>
+
+<script>
+const $ = id => document.getElementById(id);
+const all = query => [...document.querySelectorAll(query)];
+const TIMES = {15: "15 seconds", 30: "30 seconds", 60: "1 minute", 90: "90 seconds", 180: "3 minutes",
+               300: "5 minutes", 600: "10 minutes", 1800: "30 minutes"};
+let state = null, drawn = "", goodbye = 0, busy = 0;
+
+const label = name => name === "spotify_lyrics"
+  ? (state.settings["spotify.show"] === "title" ? "Title and artist" : "Lyrics")
+  : name[0].toUpperCase() + name.slice(1).replaceAll("_", " ");
+
+function build() {
+  const names = state.screens.filter(name => name !== "spotify_lyrics");
+  if (drawn === names.join()) return;
+  drawn = names.join();
+  $("screens").replaceChildren(...names.map(name => {
+    const button = document.createElement("button");
+    button.textContent = label(name);
+    button.dataset.name = name;
+    button.onclick = () => act("show", name);
+    return button;
+  }));
+  $("turns").replaceChildren(...names.map(name => {
+    const line = document.createElement("label"), box = document.createElement("input");
+    line.className = "line";
+    box.type = "checkbox";
+    box.dataset.turn = name;
+    box.onchange = () => set("rotation.skip", all("[data-turn]").filter(b => !b.checked).map(b => b.dataset.turn));
+    line.append(label(name), box);
+    return line;
+  }));
+}
+
+function draw() {
+  build();
+  const values = state.settings;
+  for (const button of $("screens").children)
+    button.setAttribute("aria-pressed", button.dataset.name === state.pinned);
+  $("auto").textContent = state.auto || !state.song ? "Follow the music" : "Back to " + label("spotify_lyrics").toLowerCase();
+  $("auto").setAttribute("aria-pressed", state.auto);
+  for (const button of all("[data-show]"))
+    button.setAttribute("aria-pressed", button.dataset.show === values["spotify.show"]);
+  $("news").textContent = (state.dark ? "The screen is off" : state.showing ? "Showing " + label(state.showing).toLowerCase() : "Starting")
+    + (state.pinned && !state.dark ? ", and staying there" : "") + ". " + (state.song ? "Playing " + state.song + "." : "");
+  $("notice").textContent = state.notice;
+  $("dark").textContent = state.dark ? "Turn screen on" : "Turn screen off";
+
+  const choice = all("select")[0], dwell = values["rotation.dwell_seconds"];
+  if (!choice.options.length || ![...choice.options].some(o => +o.value === dwell)) {
+    const times = {...TIMES};
+    if (!times[dwell]) times[dwell] = dwell + " seconds";
+    choice.replaceChildren(...Object.entries(times).map(([value, text]) => new Option(text, value)));
+  }
+  for (const input of all("[data-set]")) {
+    if (input === document.activeElement && input.type !== "checkbox") continue;    // you are using it
+    const value = values[input.dataset.set];
+    if (input.type === "checkbox") input.checked = value; else input.value = value;
+  }
+  for (const box of all("[data-turn]")) box.checked = !values["rotation.skip"].includes(box.dataset.turn);
+  $("nightMore").hidden = !values["display.night.enabled"];
+  $("timing").hidden = values["spotify.show"] === "title";
+  const offset = values["lyrics.offset_ms"];
+  $("offset").textContent = offset ? Math.abs(offset / 1000).toFixed(1) + (offset > 0 ? " s early" : " s late") : "Normal";
+  percent();
+}
+
+function percent() {
+  $("dayText").textContent = $("day").value + "%";
+  $("nightLevelText").textContent = $("nightLevel").value + "%";
+}
+
+async function refresh() {
+  if (busy) return;
+  try {
+    const answer = await fetch("/state", {signal: AbortSignal.timeout(4000)});
+    const news = await answer.json();
+    if (busy) return;             // a tap is on its way, and this is already old
+    state = news;
+  } catch {
+    if (Date.now() > goodbye)
+      $("news").textContent = "Can't reach the board. Is it on, and is this phone on the same Wi-Fi?";
+    return;
+  }
+  if (Date.now() > goodbye) draw();
+}
+
+async function act(action, value = "") {
+  busy++;
+  try {
+    const answer = await fetch("/do", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({action, value}), signal: AbortSignal.timeout(4000)});
+    if (!answer.ok) throw new Error();
+    await new Promise(done => setTimeout(done, 120));     // the board acts on it with its next frame
+  } catch {
+    $("news").textContent = "That did not reach the board. Try again.";
+  }
+  busy--;
+  refresh();
+}
+
+function set(name, value) {
+  if (state) { state.settings[name] = value; draw(); }     // show it at once
+  act("set", [name, value]);
+}
+
+for (const id of ["auto", "next", "code"]) $(id).onclick = () => act(id);
+$("dark").onclick = () => act(state?.dark ? "screen_on" : "screen_off");
+for (const button of all("[data-show]")) button.onclick = () => set("spotify.show", button.dataset.show);
+for (const [id, step] of [["earlier", 100], ["later", -100]])
+  $(id).onclick = () => state && set("lyrics.offset_ms", Math.max(-3000, Math.min(3000, state.settings["lyrics.offset_ms"] + step)));
+for (const input of all("[data-set]")) {
+  input.onchange = () => {
+    if (input.type === "time" && !input.value) return;
+    set(input.dataset.set, input.type === "checkbox" ? input.checked : input.type === "time" ? input.value : +input.value);
+    if (input.type === "range") input.blur();
+  };
+  if (input.type === "range") input.oninput = percent;
+}
+for (const button of all("[data-power]")) {
+  const name = button.textContent;
+  let armed = 0;
+  button.onclick = async () => {
+    if (!armed) {
+      button.textContent = "Tap again to " + name.toLowerCase();
+      armed = setTimeout(() => { armed = 0; button.textContent = name; }, 4000);
+      return;
+    }
+    clearTimeout(armed);
+    armed = 0;
+    button.textContent = name;
+    await act(button.dataset.power);
+    await new Promise(done => setTimeout(done, 400));
+    await refresh();
+    if (state.notice) return;
+    goodbye = Date.now() + (button.dataset.power === "restart" ? 60000 : 1e10);
+    $("news").textContent = button.dataset.power === "restart" ? "Restarting. This takes about a minute."
+      : "Shutting down. Wait 20 seconds, then unplug both power supplies. Plug them back in to start again.";
+    scrollTo({top: 0, behavior: "smooth"});
+  };
+}
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>
