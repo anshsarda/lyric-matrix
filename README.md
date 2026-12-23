@@ -26,6 +26,7 @@ A window opens with an ambient mode. After eight seconds a made-up song starts a
 |---|---|
 | Right arrow | Next screen, even while a song plays |
 | L | Back to lyrics |
+| C | Show the phone code, with `--phone` |
 | P | Play or pause the demo song |
 | D | Toggle a diffuser look |
 | + and - | Brightness |
@@ -36,20 +37,22 @@ Useful flags: `--mode koi_pond` stays on one mode, `--size 64x64` tries another 
 
 ## Control it from your phone
 
-Open **http://ledboard.local:8080** on a phone that is on the same Wi-Fi as the board. If that name does not load, `check_setup.py` on the Pi also prints the address as numbers. Add the page to your home screen and it works like an app.
+When the board starts, it shows a code for 30 seconds. Point your phone's camera at it and tap the link. If it does not pick up the code, step back a little. Or type **ledboard.local/** into the phone's browser. The phone must be on the same Wi-Fi as the board. Then add the page to your home screen, and you will not need either again.
+
+To see the code again, use the button at the bottom of the page, or restart the board.
 
 - **Next screen** and the list of screens work while music plays. A screen you pick from the list stays until you say otherwise.
 - **Back to lyrics** (or **Follow the music**) returns to normal: lyrics during songs, scenes the rest of the time. If you used Next screen, this also happens by itself after ten minutes without music.
 - Brightness, night dimming, lyrics or title only, lyrics timing, how long each screen stays, and which screens take turns.
 - Turn the screen off, restart the Pi, or shut it down safely before you unplug it.
 
-To try it before you have the hardware, run this and open the address it prints. If your computer asks whether Python may accept connections, allow it.
+To try it before you have the hardware, run this and scan the code in the window, or type **ledsim.local/** (on a Mac). If your computer asks whether Python may accept connections, allow it.
 
 ```
 python -m lyric_matrix --sim --demo --phone
 ```
 
-Without `--phone`, only your own computer can open the page, at http://127.0.0.1:8080.
+Without `--phone`, only your own computer can open the page, at the address http://127.0.0.1:8080.
 
 Settings you change on the phone are kept in `data/phone.json` and win over `config.yaml`. Delete that file on the Pi and restart to go back. There is no password, so anyone on your Wi-Fi can use the page. It cannot show or change your Spotify keys, your login or the panel wiring settings. `remote.enabled: false` turns it off.
 
@@ -221,6 +224,7 @@ Open-Meteo ---------> WeatherService -+     only)     crash handling)
 lyric_matrix/
   app.py            wiring and the render loop
   remote.py         the phone page (remote.html) and its power buttons
+  phone_code.py     the code to scan (drawn by qr.py)
   phone_settings.py what the phone page may change, and where it is saved
   manager.py        which mode is on screen, transitions, crash handling
   modes/            one file per mode

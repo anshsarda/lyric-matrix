@@ -63,6 +63,6 @@ The software here is already written, so "in transit" time is for learning it, c
 - [ ] Real music shows real lyrics
 - [ ] `sudo systemctl enable --now lyric-matrix`
 - [ ] Reboot, and it starts by itself
-- [ ] `http://ledboard.local:8080` opens on your phone and changes the screen
+- [ ] Scan the code the board shows when it starts. The page opens on your phone and changes the screen
 - [ ] Diffuser on, and the display standing where you want it
 - [ ] A week later, if you still want less flicker: `./scripts/install_pi.sh --isolate-cpu`

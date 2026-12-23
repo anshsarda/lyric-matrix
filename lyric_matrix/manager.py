@@ -56,7 +56,7 @@ class ModeManager:
         self.pinned = ""          # a screen someone picked. It stays until auto()
         self.browsing = False     # someone moved off the lyrics, so keep them away
         self._music_at = float("-inf")
-        self.locked = ""          # set to a mode name to stay on it
+        self.locked = ""          # like pinned, but from the command line, and it never falls back to another
 
     # ---- public ---------------------------------------------------------
 
@@ -67,21 +67,21 @@ class ModeManager:
 
     def skip(self) -> None:
         """Move to the next ambient mode now, even from lyrics."""
-        self.pinned = ""
+        self.pinned = self.locked = ""
         self.browsing = any(m.priority > 0 and self._usable(m) for m in self._modes.values())
         self._skip_requested = True
 
     def show(self, name: str) -> None:
         """Stay on one screen until skip() or auto(). Picking lyrics is the same as auto()."""
         if name in self._rotation:
-            self.pinned = name
+            self.pinned, self.locked = name, ""
             self._skip_requested = False
         elif name in self._modes:
             self.auto()
 
     def auto(self) -> None:
         """Back to normal: lyrics while music plays, otherwise the rotation."""
-        self.pinned, self.browsing = "", False
+        self.pinned, self.locked, self.browsing = "", "", False
 
     def hide(self, names: list[str]) -> None:
         """Leave these out of the rotation. They can still be picked with show()."""

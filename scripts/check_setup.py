@@ -83,7 +83,8 @@ def check_pi(report: Report, model: str, port: int) -> None:
 
     if report.check(output_of("sudo", "-nl", "/usr/bin/systemctl", "poweroff") != "", "Phone page can shut down the Pi", "",
                     "Run ./scripts/install_pi.sh again."):
-        report.note("On your phone", f"http://{socket.gethostname()}.local:{port} or http://{local_address()}:{port}")
+        end = "" if port == 80 else f":{port}"
+        report.note("On your phone", f"http://{socket.gethostname()}.local{end} or http://{local_address()}{end}")
 
 
 def check_network(report: Report, config) -> None:

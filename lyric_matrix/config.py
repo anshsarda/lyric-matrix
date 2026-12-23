@@ -139,7 +139,7 @@ def _validate(config: Section) -> None:
     require(config.weather.units in ("fahrenheit", "celsius"), "weather.units must be fahrenheit or celsius")
     require(config.spotify.poll_seconds >= 0.5, "spotify.poll_seconds must be at least 0.5")
     port = config.remote.port
-    require(isinstance(port, int) and 1024 <= port <= 65535, "remote.port must be 1024 to 65535")
+    require(isinstance(port, int) and 0 < port <= 65535, "remote.port must be 1 to 65535")
     require(config.spotify.show in ("lyrics", "title"), "spotify.show must be lyrics or title")
     styles = [*STYLES, "random"]
     require(config.transitions.style in styles, f"transitions.style must be one of {', '.join(styles)}")

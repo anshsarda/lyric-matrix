@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import shutil
 import socket
 import socketserver
 import subprocess
@@ -20,43 +21,50 @@ from . import phone_settings
 
 log = logging.getLogger(__name__)
 
-ACTIONS = {"next", "auto", "show", "screen_on", "screen_off", "restart", "shutdown", "set"}
+ACTIONS = {"next", "auto", "show", "code", "screen_on", "screen_off", "restart", "shutdown", "set"}
 MAX_BODY = 4000
+SPARE_PORT = 8080
+SIMULATOR_NAME = "ledsim.local"
 PAGE = Path(__file__).with_name("remote.html")
 
 
 class RemoteControl:
     """`status()` returns what the page shows. `send((action, value))` hands a tap to the render loop."""
 
-    def __init__(self, host: str, port: int, status: Callable[[], dict], send: Callable[[tuple[str, Any]], None]):
-        self.port = 0
-        self._server: _Server | None = None
-        try:
-            self._server = _Server((host, port), _handler(status, send))
-        except OSError as error:       # the display matters more than its remote
-            log.warning("phone_page_off", extra={"port": port, "reason": str(error),
-                                                 "fix": "choose another remote.port in config.yaml"})
-            return
-        self.port = self._server.server_address[1]
+    def __init__(self, listener: socket.socket, status: Callable[[], dict], send: Callable[[tuple[str, Any]], None]):
+        host, self.port = listener.getsockname()[:2]
+        self.for_phones = host == "0.0.0.0"       # otherwise only this computer can open it
+        self._server = _Server(listener, _handler(status, send))
 
     def start(self) -> None:
-        if self._server:
-            threading.Thread(target=self._server.serve_forever, name="phone-page", daemon=True).start()
-            log.info("phone_page_ready", extra={"port": self.port})
+        threading.Thread(target=self._server.serve_forever, name="phone-page", daemon=True).start()
+        log.info("phone_page_ready", extra={"port": self.port})
 
     def stop(self) -> None:
-        if self._server:
-            self._server.shutdown()
-            self._server.server_close()
+        self._server.shutdown()
+        self._server.server_close()
+
+
+def listen(host: str, port: int) -> socket.socket | None:
+    """Claim the port. On the Pi this has to happen while still root, because port 80 needs it."""
+    problem = ""
+    for candidate in dict.fromkeys((port, SPARE_PORT)):
+        try:
+            return socket.create_server((host, candidate))
+        except OSError as error:
+            problem = str(error)
+    # The display matters more than its remote, so carry on without it.
+    log.warning("phone_page_off", extra={"port": port, "reason": problem})
+    return None
 
 
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
 
-    def server_bind(self) -> None:
-        # The usual one looks up this machine's name, which can hang for seconds on a Mac.
-        socketserver.TCPServer.server_bind(self)
-        self.server_name, self.server_port = self.server_address[:2]
+    def __init__(self, listener: socket.socket, handler):
+        # Skips HTTPServer's own setup, which looks up this machine's name. That can hang for seconds on a Mac.
+        socketserver.BaseServer.__init__(self, listener.getsockname(), handler)
+        self.socket = listener
 
 
 def _handler(status: Callable[[], dict], send: Callable[[tuple[str, Any]], None]):
@@ -67,6 +75,7 @@ def _handler(status: Callable[[], dict], send: Callable[[tuple[str, Any]], None]
             if not _is_our_address(self.headers.get("Host", "")):
                 self._reply(403)
             elif self.path == "/":
+                send(("opened", ""))
                 self._reply(200, PAGE.read_bytes(), "text/html; charset=utf-8")
             elif self.path == "/state":
                 self._reply(200, json.dumps(status()).encode(), "application/json")
@@ -130,6 +139,27 @@ def local_address() -> str:
             return sock.getsockname()[0]
         except OSError:
             return "127.0.0.1"
+
+
+class ShortName:
+    """While the simulator runs, lets phones on the Wi-Fi open it as ledsim.local. Uses a tool every Mac has.
+
+    The board needs nothing like this. The Pi already answers to its own name.
+    """
+
+    def __init__(self, port: int):
+        self.name = ""
+        self._process: subprocess.Popen | None = None
+        if shutil.which("dns-sd"):
+            self._process = subprocess.Popen(
+                ["dns-sd", "-P", "LED board simulator", "_http._tcp", "local", str(port), SIMULATOR_NAME, local_address()],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.name = SIMULATOR_NAME
+
+    def close(self) -> None:
+        if self._process:
+            self._process.terminate()
+            self._process.wait()
 
 
 def system_power(action: str) -> str:

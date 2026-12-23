@@ -15,7 +15,7 @@ from lyric_matrix.remote import RemoteControl
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
-def ask(port, path, body=None, kind="application/json", host="ledboard.local:8080"):
+def ask(port, path, body=None, kind="application/json", host="ledboard.local"):
     data = body if body is None or isinstance(body, bytes) else json.dumps(body).encode()
     request = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data, {"Content-Type": kind, "Host": host})
     try:
@@ -29,20 +29,21 @@ class Board:
     """The real app with the demo song playing, and a phone tapping on it."""
 
     def __init__(self, config, size, power=None):
-        config.remote["port"] = 0        # any free port
         config.transitions.update(seconds=0.1, lyrics_seconds=0.1)
-        self.app = App(config, MemoryDisplay(*size), demo=True, remote_host="127.0.0.1", power=power)
+        self.app = App(config, MemoryDisplay(*size), demo=True, power=power,
+                       listener=remote_module.listen("127.0.0.1", 0))      # any free port
+        self.port = self.app._remote.port
         self.app._demo._resume_at = 0
         self.app._demo.start()
         self.app._remote.start()
 
     def tap(self, action, value=""):
-        assert ask(self.app.remote_port, "/do", {"action": action, "value": value})[0] == 200
+        assert ask(self.port, "/do", {"action": action, "value": value})[0] == 200
 
     def wait(self, check, **wanted):
         for _ in range(400):
             self.app.frame(1 / 60)
-            state = json.loads(ask(self.app.remote_port, "/state")[1])
+            state = json.loads(ask(self.port, "/state")[1])
             if all(state[k] == v for k, v in wanted.items()) and self.app.manager.incoming is None and check(state):
                 return state
             time.sleep(0.005)
@@ -104,6 +105,19 @@ def test_every_setting_works_now_and_after_a_restart(board, tmp_path):
         assert load_config(home).display.brightness == 90
 
 
+def test_starting_on_one_screen_still_lets_the_phone_switch(config):
+    board = Board(config, (64, 32))
+    board.app.manager.locked = "fire"
+    try:
+        board.until(showing="fire", pinned="fire", auto=False)
+        board.tap("next")
+        board.until(showing="starfield", pinned="")
+        board.tap("auto")
+        board.until(showing="spotify_lyrics", auto=True)
+    finally:
+        board.app.close()
+
+
 def test_power_buttons(config):
     asked = []
     board = Board(config, (64, 32), power=lambda action: asked.append(action) or "it broke")
@@ -135,7 +149,7 @@ def test_power_runs_only_what_the_installer_allowed(monkeypatch):
 
 def test_bad_requests_change_nothing():
     taps = []
-    remote = RemoteControl("127.0.0.1", 0, dict, taps.append)
+    remote = RemoteControl(remote_module.listen("127.0.0.1", 0), dict, taps.append)
     remote.start()
     try:
         assert b"<title>LED board" in ask(remote.port, "/")[1]
@@ -152,15 +166,40 @@ def test_bad_requests_change_nothing():
         assert ask(remote.port, "/do", {"action": "next"}, host="evil.example.com")[0] == 403
         assert ask(remote.port, "/state", host="evil.example.com:8080")[0] == 403
         assert ask(remote.port, "/state", host="192.168.1.20:8080")[0] == 200
-        assert taps == []
+        assert taps == [("opened", "")]
     finally:
         remote.stop()
 
 
-def test_a_busy_port_does_not_stop_the_display():
-    first = RemoteControl("127.0.0.1", 0, dict, print)
-    second = RemoteControl("127.0.0.1", first.port, dict, print)
-    assert second.port == 0
-    second.start()
-    second.stop()
-    first._server.server_close()
+def test_a_busy_port_falls_back_and_never_stops_the_display(monkeypatch):
+    with remote_module.listen("127.0.0.1", 0) as first, remote_module.listen("127.0.0.1", 0) as second:
+        busy, spare = first.getsockname()[1], second.getsockname()[1]
+        monkeypatch.setattr(remote_module, "SPARE_PORT", 0)
+        with remote_module.listen("127.0.0.1", busy) as other:
+            assert other.getsockname()[1] not in (0, busy)
+        monkeypatch.setattr(remote_module, "SPARE_PORT", spare)
+        assert remote_module.listen("127.0.0.1", busy) is None
+
+
+def test_the_code_shows_until_a_phone_opens_the_page(config, monkeypatch):
+    monkeypatch.setattr("lyric_matrix.app.local_address", lambda: "192.168.1.20")
+    app = App(config, MemoryDisplay(64, 32), demo=True, listener=remote_module.listen("0.0.0.0", 0))
+    app._remote.start()
+    code = app._code
+    try:
+        app.frame(0.02)
+        assert code.frame() is not None and app.display.frame.max() > 150
+        app._commands.put(("screen_off", ""))
+        app.frame(0.02)
+        assert app.display.frame.any()       # the code still shows on a dark screen
+        ask(app._remote.port, "/state")
+        app.frame(0.02)
+        assert code.frame() is not None      # a page that was already open does not count
+        ask(app._remote.port, "/")
+        app.frame(0.02)
+        assert code.frame() is None and not app.display.frame.any()
+        ask(app._remote.port, "/do", {"action": "code"})
+        app.frame(0.02)
+        assert code.frame() is not None
+    finally:
+        app.close()

@@ -85,6 +85,7 @@
   <button data-power="restart">Restart</button>
   <button data-power="shutdown">Shut down</button>
 </div>
+<button id="code" style="width: 100%; margin-top: 2rem">Show the code for another phone</button>
 <p>Shut down before you unplug the board.</p>
 
 <script>
@@ -192,7 +193,7 @@ function set(name, value) {
   act("set", [name, value]);
 }
 
-for (const id of ["auto", "next"]) $(id).onclick = () => act(id);
+for (const id of ["auto", "next", "code"]) $(id).onclick = () => act(id);
 $("dark").onclick = () => act(state?.dark ? "screen_on" : "screen_off");
 for (const button of all("[data-show]")) button.onclick = () => set("spotify.show", button.dataset.show);
 for (const [id, step] of [["earlier", 100], ["later", -100]])
