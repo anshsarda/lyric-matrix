@@ -65,11 +65,11 @@ Unplug **both** supplies before touching anything. The HAT can feed the Pi from 
 
 1. You need **Spotify Premium**. Since February 2026, Spotify requires it for personal API apps.
 2. At [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) create an app. Choose Web API, and set the redirect URI to exactly `http://127.0.0.1:8888/callback`. Spotify no longer accepts `localhost`.
-3. `cp config.example.yaml config.yaml`, then fill in `client_id` and `client_secret`. While you are there, set `latitude` and `longitude` under `weather` to your own, since the default is San Francisco.
-4. `python scripts/spotify_auth.py` opens a browser. Log in, and it saves `data/spotify_token.json`.
+3. `python scripts/spotify_auth.py` asks for the Client ID and Client secret from your app's page, then opens a browser for you to approve. It saves the keys in `config.yaml` and the login in `data/`, which git ignores.
+4. In `config.yaml`, set `latitude` and `longitude` under `weather` to your own. The default is San Francisco.
 5. `python scripts/check_setup.py` checks the login, then `python -m lyric_matrix --sim` and play something.
 
-**You will have to log in again about every six months.** [Spotify ends every login](https://developer.spotify.com/blog/2026-06-18-refresh-token-expiration) six months after you approve it, however often it is used. The log warns you from about five and a half months. If it lapses, the top-right pixel blinks red and the ambient modes carry on. Rerun step 4, then `./scripts/send_to_pi.sh YOU@ledboard.local --push-login`.
+**You will have to log in again about every six months.** [Spotify ends every login](https://developer.spotify.com/blog/2026-06-18-refresh-token-expiration) six months after you approve it, however often it is used. The log warns you from about five and a half months. If it lapses, the top-right pixel blinks red and the ambient modes carry on. Rerun step 3, then `./scripts/send_to_pi.sh YOU@ledboard.local --push-login`.
 
 ## Set up the Pi
 

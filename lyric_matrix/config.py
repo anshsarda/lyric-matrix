@@ -1,8 +1,10 @@
 """Load config.yaml on top of config.example.yaml, which holds every default."""
 from __future__ import annotations
 
+import json
 import logging
 import os
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable
@@ -93,6 +95,27 @@ def load_config(path: Path | None = None, overrides: Iterable[str] = ()) -> Sect
     config["source_path"] = path
     _validate(config)
     return config
+
+
+def set_value(text: str, section: str, key: str, value: str | int) -> str:
+    """Change one value in YAML text and keep every comment."""
+    # Quoted, because YAML would read a key like 12e4 as a number.
+    shown = json.dumps(value) if isinstance(value, str) else str(value)
+    lines = text.splitlines()
+    try:
+        start = next(i for i, line in enumerate(lines) if re.match(rf"{section}:\s*(#.*)?$", line))
+    except StopIteration:
+        return "\n".join([*lines, "", f"{section}:", f"  {key}: {shown}", ""])
+    for i in range(start + 1, len(lines)):
+        if re.match(r"\S", lines[i]) and not lines[i].startswith("#"):
+            break       # the next section
+        match = re.match(rf"(\s+{key}:)\s*(\"[^\"]*\"|'[^']*'|[^#\s]*)(\s*)(#.*)?$", lines[i])
+        if match:
+            comment = f"   {match[4]}" if match[4] else ""
+            lines[i] = f"{match[1]} {shown}{comment}"
+            return "\n".join(lines) + "\n"
+    lines.insert(start + 1, f"  {key}: {shown}")
+    return "\n".join(lines) + "\n"
 
 
 def _validate(config: Section) -> None:

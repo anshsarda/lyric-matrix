@@ -106,7 +106,7 @@ def check_spotify(report: Report, config) -> None:
         report.note("Spotify", "turned off in config.yaml")
         return
     if not report.check(bool(spotify.client_id and spotify.client_secret), "App keys", "",
-                        "Put client_id and client_secret in config.yaml. See 'Set up Spotify' in the README."):
+                        "Run scripts/spotify_auth.py on your computer. See 'Set up Spotify' in the README."):
         return
     store = TokenStore(config.paths.data / "spotify_token.json")
     if not report.check(store.load() is not None, "Saved login", "",
