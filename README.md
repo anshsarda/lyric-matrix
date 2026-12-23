@@ -1,8 +1,10 @@
 # lyric-matrix
 
-An LED matrix that shows time-synced lyrics (or just the title and artist) while Spotify plays, and drifts through ten animated scenes when it doesn't.
+A 64x32 LED panel, about 10 by 5 inches, that shows the title and artist of the song Spotify is playing, and drifts through ten animated scenes when nothing is.
 
-![Lyrics and all ten ambient modes, as drawn by the simulator](docs/preview.png)
+The repo is called lyric-matrix because it once showed lyrics too.
+
+![Two songs and all ten ambient modes, as drawn by the simulator](docs/preview.png)
 
 - [docs/HARDWARE.md](docs/HARDWARE.md): what to buy and why, wiring step by step, troubleshooting
 - [docs/BUILD_ORDER.md](docs/BUILD_ORDER.md): what to do while parts ship, and a checklist for the day they arrive
@@ -20,12 +22,12 @@ pip install -r requirements-dev.txt
 python -m lyric_matrix --sim --demo
 ```
 
-A window opens with an ambient mode. After eight seconds a made-up song starts and lyrics take over.
+A window opens with an ambient mode. After eight seconds a made-up song starts and takes over the screen.
 
 | Key | Does |
 |---|---|
 | Right arrow | Next screen, even while a song plays |
-| L | Back to lyrics |
+| M | Back to the music |
 | C | Show the phone code, with `--phone` |
 | P | Play or pause the demo song |
 | D | Toggle a diffuser look |
@@ -33,7 +35,7 @@ A window opens with an ambient mode. After eight seconds a made-up song starts a
 | S | Save a screenshot |
 | Q | Quit |
 
-Useful flags: `--mode koi_pond` stays on one mode, `--size 64x64` tries another panel shape, `--headless --seconds 60` runs with no window, and `--set spotify.show=title` tries any setting without saving it.
+Useful flags: `--mode koi_pond` stays on one mode until you pick another, `--headless --seconds 60` runs with no window, and `--set rotation.dwell_seconds=10` tries any setting without saving it.
 
 ## Control it from your phone
 
@@ -42,8 +44,8 @@ When the board starts, it shows a code for 30 seconds. Point your phone's camera
 To see the code again, use the button at the bottom of the page, or restart the board.
 
 - **Next screen** and the list of screens work while music plays. A screen you pick from the list stays until you say otherwise.
-- **Back to lyrics** (or **Follow the music**) returns to normal: lyrics during songs, scenes the rest of the time. If you used Next screen, this also happens by itself after ten minutes without music.
-- Brightness, night dimming, lyrics or title only, lyrics timing, how long each screen stays, and which screens take turns.
+- **Back to the song** (or **Follow the music**) returns to normal: title and artist during songs, scenes the rest of the time. If you used Next screen, this also happens by itself after ten minutes without music.
+- Brightness, night dimming, how long each screen stays, and which screens take turns.
 - Turn the screen off, restart the Pi, or shut it down safely before you unplug it.
 
 To try it before you have the hardware, run this and scan the code in the window, or type **ledsim.local/** (on a Mac). If your computer asks whether Python may accept connections, allow it.
@@ -64,14 +66,14 @@ The config defaults are set for exactly these. Reasoning and alternatives are in
 
 | Part | Price, December 2026 |
 |---|---|
-| 2x Adafruit 2278 panel, 64x32, 4 mm pitch | $79.90 |
+| Adafruit 2278 panel, 64x32, 4 mm pitch | $39.95 |
 | Adafruit RGB Matrix HAT + RTC (2345) | $24.95 |
-| 5V 10A supply for the panels (Adafruit 658) | $29.95 |
+| 5V 10A supply for the panel (Adafruit 658) | $29.95 |
 | Raspberry Pi 4 1GB kit with its USB-C supply and heatsinks | $57.65 |
 | SanDisk Ultra 32GB microSD | $13.95 |
 | USB microSD reader | $2.95 |
-| **Total** | **$209.35** |
-| Optional: 2x black diffusion acrylic (Adafruit 4749) | $11.90 |
+| **Total** | **$169.40** |
+| Optional: black diffusion acrylic (Adafruit 4749) | $5.95 |
 
 No soldering. The only tool is a small screwdriver, for two terminals on the HAT.
 
@@ -79,9 +81,9 @@ No soldering. The only tool is a small screwdriver, for two terminals on the HAT
 
 ```
 5V 10A brick --> HAT barrel jack           USB-C 5.1V --> Pi 4 (always, even with the brick on)
-                 HAT + --> red wire of BOTH panels (VCC)
-                 HAT - --> black wire of BOTH panels (GND)
-                 HAT HUB75 --ribbon--> Panel 1 IN,  Panel 1 OUT --ribbon--> Panel 2 IN
+                 HAT + --> red wire of the panel (VCC)
+                 HAT - --> black wire of the panel (GND)
+                 HAT HUB75 --ribbon--> panel's IN socket (OUT stays empty)
 ```
 
 Unplug **both** supplies before touching anything. The HAT can feed the Pi from the panel supply, so pulling USB-C alone does not turn it off. Follow the [step by step](docs/HARDWARE.md#part-2-putting-it-together) the first time.
@@ -100,7 +102,7 @@ Unplug **both** supplies before touching anything. The HAT can feed the Pi from 
 
 **1. Write the SD card.** In [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (version 2 or newer) pick Raspberry Pi 4, then Raspberry Pi OS **Lite (64-bit)**, listed under "Raspberry Pi OS (other)". On the Customisation screens set the hostname to `ledboard`, a username, your time zone and Wi-Fi, and turn on SSH. The Wi-Fi must be the kind that only asks for a password. Networks with a login page, or a username, will not work this way. A phone hotspot does.
 
-**2. Install, with one command from your computer.** Put the card in the Pi and plug in only its USB-C power. No panels yet. Give it five minutes for its first start. The Pi's password is the one you chose in Imager, and nothing shows while you type it.
+**2. Install, with one command from your computer.** Put the card in the Pi and plug in only its USB-C power. No panel yet. Give it five minutes for its first start. The Pi's password is the one you chose in Imager, and nothing shows while you type it.
 
 ```
 ./scripts/send_to_pi.sh YOU@ledboard.local
@@ -116,13 +118,13 @@ It copies the project (with your `config.yaml` and Spotify login), installs ever
 
 Every line says `ok`, or says `FIX` and how.
 
-**4. Connect the panels** by following [the wiring steps](docs/HARDWARE.md#part-2-putting-it-together), then:
+**4. Connect the panel** by following [the wiring steps](docs/HARDWARE.md#part-2-putting-it-together), then:
 
 ```
 sudo .venv/bin/python scripts/setup_panels.py
 ```
 
-It shows patterns, asks what you see, and works out the color order, timing and rotation for your panels. If something is wired wrong it says what to check.
+It shows patterns, asks what you see, and works out the color order, timing and rotation for your panel. If something is wired wrong it says what to check.
 
 **5. Start it**, now and at every boot:
 
@@ -145,8 +147,6 @@ The day to day ones are on [the phone page](#control-it-from-your-phone). Everyt
 
 | Setting | When |
 |---|---|
-| `spotify.show` | `lyrics`, or `title` for only the song title (lavender) and artist (deep blue) |
-| `lyrics.offset_ms` | Lyrics late: positive. Early: negative. Bluetooth speakers usually need about -200 |
 | `display.brightness`, `display.night` | Comfort, and dimming on a schedule |
 | `display.max_amps` | Caps power draw. Raise it only with wiring that can take it |
 | `rotation.dwell_seconds`, `rotation.order` | Pace and order. Add `dwell_seconds` under a mode to change just that one |
@@ -209,16 +209,14 @@ A crash is logged, and that mode sits out for a minute, then longer each time. T
 ## How it works
 
 ```
-Spotify poller ----> PlaybackState --+
-LRCLIB + disk cache -> LyricsService -+--> modes --> ModeManager --> power limit --> panels
-Album art ----------> ArtworkService -+    (read     (transitions,                   or simulator
-Open-Meteo ---------> WeatherService -+     only)     crash handling)
+Spotify poller -----> PlaybackState --+
+Album colors -------> ArtworkService -+--> modes --> ModeManager --> power limit --> panel
+Open-Meteo ---------> WeatherService -+    (read     (transitions,                   or simulator
+                                            only)     crash handling)
    background threads                      render thread, 60fps
 ```
 
-- **Sync.** Spotify is polled once a second. Each reported position is pinned to the local clock, shifted by half the round trip, and counted forward between polls. Drift over 250 ms, a seek, a pause or a new track jumps to the new position. Smaller drift is eased out so lines never hop.
-- **Failures.** 401 refreshes the token and retries. 429 waits as long as `Retry-After` says. Lost network backs off, and after 12 seconds without a good poll the lyrics give way to ambient modes. A frozen render loop is restarted by systemd.
-- **Lyrics source.** Anything with a `fetch(track)` method can replace LRCLIB. Add it to `PROVIDERS` in `services/lyrics.py`.
+- **Failures.** 401 refreshes the token and retries. 429 waits as long as `Retry-After` says. Lost network backs off, and after 12 seconds without a good poll the song gives way to ambient modes. A frozen render loop is restarted by systemd.
 
 ```
 lyric_matrix/
@@ -228,8 +226,8 @@ lyric_matrix/
   phone_settings.py what the phone page may change, and where it is saved
   manager.py        which mode is on screen, transitions, crash handling
   modes/            one file per mode
-  services/         spotify, lyrics, artwork, weather, demo
-  display/          panels, simulator
+  services/         spotify, artwork, weather, demo
+  display/          panel, simulator
   canvas.py fonts.py draw.py color.py noise.py transitions.py brightness.py config.py logs.py
 scripts/            send_to_pi, install_pi, check_setup, setup_panels, panel_test, spotify_auth, preview_modes
 systemd/            the boot service
@@ -251,7 +249,6 @@ It never changes your global git config.
 
 ## Known limits
 
-- This has not run on real panels yet. The settings are checked against the real library, but the first power-on is the real test.
-- The bitmap fonts cover Latin, Greek and Cyrillic. Songs in Japanese, Korean, Chinese and similar scripts show the title card instead.
-- Lyrics timing is only as good as what someone uploaded to LRCLIB.
+- This has not run on the real panel yet. The settings are checked against the real library, but the first power-on is the real test.
+- The bitmap fonts cover Latin, Greek and Cyrillic. Titles in Japanese, Korean, Chinese and similar scripts show as question marks.
 - Podcasts are treated as nothing playing.

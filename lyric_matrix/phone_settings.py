@@ -35,8 +35,6 @@ ALLOWED: dict[str, Callable[[Any], bool]] = {
     "display.night.start": _time,
     "display.night.end": _time,
     "display.night.brightness": _whole(1, 100),
-    "spotify.show": lambda value: value in ("lyrics", "title"),
-    "lyrics.offset_ms": _whole(-3000, 3000),
     "rotation.dwell_seconds": _whole(5, 3600),
     "rotation.skip": _names,
 }

@@ -23,11 +23,11 @@ def test_night_dimming_crosses_midnight(config):
 
 
 def test_power_limiter_caps_a_white_screen():
-    limiter = PowerLimiter(panels=2, panel_amps=4, max_amps=4)
-    white = np.full((32, 128, 3), 255, np.uint8)
+    limiter = PowerLimiter(panels=1, panel_amps=7.7, max_amps=4)
+    white = np.full((32, 64, 3), 255, np.uint8)
     limited = limiter.apply(white, 100)
     assert limiter.estimate(limited, 100) <= 4
-    dim = np.full((32, 128, 3), 20, np.uint8)
+    dim = np.full((32, 64, 3), 20, np.uint8)
     assert limiter.apply(dim, 100) is dim
 
 
@@ -44,8 +44,7 @@ def test_transitions_start_old_and_end_new(name):
 def test_fonts():
     font = load_font("6x10")
     assert font.height == 10 and font.width("abc") == 18
-    assert font.can_show("Beyonc\u00e9 \u2019til dawn")
-    assert not font.can_show("\u3053\u3093\u306b\u3061\u306f")
+    assert font.render("\u3053").any()       # a question mark, for scripts it lacks
     tiny = load_font("tom-thumb")
     assert tiny.render("\u2019\u2026").any()
 
@@ -70,12 +69,27 @@ def test_config_errors_are_readable(tmp_path):
 
 def test_partial_config_keeps_defaults(tmp_path):
     path = tmp_path / "config.yaml"
-    path.write_text("display:\n  chain: 1\nmodes:\n  vinyl:\n  my_mode: {speed: 2}\n")
+    path.write_text("display:\n  chain: 3\nmodes:\n  vinyl:\n  my_mode: {speed: 2}\n")
     config = load_config(path)
-    assert (config.display.chain, config.display.rows, config.modes.vinyl.rpm) == (1, 32, 33.333)
+    assert (config.display.chain, config.display.rows, config.modes.vinyl.rpm) == (3, 32, 33.333)
     assert config.modes.my_mode.speed == 2
 
 
 def test_weather_codes():
     assert [condition_from_code(c) for c in (0, 2, 3, 45, 61, 81, 73, 86, 95)] == [
         "clear", "partly", "cloudy", "fog", "rain", "rain", "snow", "snow", "thunder"]
+
+
+def test_an_old_full_copy_of_the_defaults_does_not_bring_back_lyrics_or_a_second_panel(tmp_path, caplog):
+    path = tmp_path / "config.yaml"
+    path.write_text("""
+spotify: {client_id: abc, show: lyrics}
+lyrics: {provider: lrclib, offset_ms: 0}
+display: {rows: 32, cols: 64, chain: 2, max_amps: 5.0, brightness: 45}
+transitions: {style: wipe, lyrics_seconds: 0.4}
+modes: {spotify_lyrics: {title_card_seconds: 4}, vinyl: {rpm: 45}}
+""")
+    config = load_config(path)
+    assert (config.display.chain, config.display.max_amps, config.display.brightness) == (1, 4.0, 45)
+    assert (config.spotify.client_id, config.transitions.style, config.modes.vinyl.rpm) == ("abc", "wipe", 45)
+    assert "lyrics" not in config and "show" not in config.spotify and not caplog.records

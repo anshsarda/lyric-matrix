@@ -29,7 +29,7 @@ class Shark(Mode):
 
     def setup(self) -> None:
         self._time = float(self.rng.uniform(0, 100))
-        self._length = min(self.width * (0.62 if self.wide else 0.75), self.height * 1.75)
+        self._length = min(self.width * 0.62, self.height * 1.75)
         self._x = self.width * 0.5             # middle of the body
         self._heading = 1.0                    # 1 swims right, -1 left, between is mid-turn
         self._target = 1.0

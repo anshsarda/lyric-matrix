@@ -38,7 +38,7 @@ expect lyric-matrix/config.yaml "from: laptop" "first install should bring the c
 expect lyric-matrix/data/spotify_token.json one "first install should bring the login"
 
 echo "tuned: on the pi" >"$FAKE_PI/lyric-matrix/config.yaml"
-mkdir -p "$FAKE_PI/lyric-matrix/.venv" "$FAKE_PI/lyric-matrix/data/lyrics"
+mkdir -p "$FAKE_PI/lyric-matrix/.venv" "$FAKE_PI/lyric-matrix/data/kept"
 touch "$FAKE_PI/enabled"
 rm lyric_matrix/modes/old_mode.py
 echo two >data/spotify_token.json
@@ -47,7 +47,7 @@ expect lyric-matrix/config.yaml "tuned: on the pi" "an update must keep the Pi's
 expect lyric-matrix/data/spotify_token.json one "an update must keep the Pi's login"
 [ "$(tail -1 "$FAKE_PI/log")" = restarted ] || { echo "FAILED: an update should restart, not reboot"; exit 1; }
 [ ! -e "$FAKE_PI/lyric-matrix/lyric_matrix/modes/old_mode.py" ] || { echo "FAILED: deleted modes should go"; exit 1; }
-[ -d "$FAKE_PI/lyric-matrix/.venv" ] && [ -d "$FAKE_PI/lyric-matrix/data/lyrics" ] || { echo "FAILED: lost Pi files"; exit 1; }
+[ -d "$FAKE_PI/lyric-matrix/.venv" ] && [ -d "$FAKE_PI/lyric-matrix/data/kept" ] || { echo "FAILED: lost Pi files"; exit 1; }
 
 ./scripts/send_to_pi.sh me@pi --push-login >/dev/null
 expect lyric-matrix/data/spotify_token.json two "--push-login should replace the login"

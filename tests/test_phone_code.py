@@ -43,7 +43,7 @@ def test_picks_a_size_or_says_no():
     assert qr.make("http://lower.case") is None
 
 
-@pytest.mark.parametrize("size", [(64, 32), (128, 32), (64, 64), (32, 32), (32, 16)])
+@pytest.mark.parametrize("size", [(64, 32), (32, 32), (32, 16)])
 @pytest.mark.parametrize("name, port", [("ledboard.local", 80), ("ledsim.local", 8080), ("", 8080)])
 def test_fits_every_panel(clock, size, name, port):
     code = PhoneCode(*size, load_font("tom-thumb"), port, name, lambda: "192.168.100.200", clock)

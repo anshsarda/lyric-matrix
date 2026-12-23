@@ -28,9 +28,9 @@ def ask(port, path, body=None, kind="application/json", host="ledboard.local"):
 class Board:
     """The real app with the demo song playing, and a phone tapping on it."""
 
-    def __init__(self, config, size, power=None):
-        config.transitions.update(seconds=0.1, lyrics_seconds=0.1)
-        self.app = App(config, MemoryDisplay(*size), demo=True, power=power,
+    def __init__(self, config, power=None):
+        config.transitions.update(seconds=0.1, music_seconds=0.1)
+        self.app = App(config, MemoryDisplay(64, 32), demo=True, power=power,
                        listener=remote_module.listen("127.0.0.1", 0))      # any free port
         self.port = self.app._remote.port
         self.app._demo._resume_at = 0
@@ -53,22 +53,22 @@ class Board:
         return self.wait(lambda state: True, **wanted)
 
 
-@pytest.fixture(params=[(64, 32), (128, 32)], ids=["one panel", "two panels"])
-def board(request, config):
-    board = Board(config, request.param)
+@pytest.fixture
+def board(config):
+    board = Board(config)
     yield board
     board.app.close()
 
 
 def test_switching_screens_during_a_song(board):
-    assert "Paper Satellites" in board.until(showing="spotify_lyrics", auto=True)["song"]
+    assert "Paper Satellites" in board.until(showing="now_playing", auto=True)["song"]
     board.tap("show", "fire")
     board.until(showing="fire", pinned="fire", auto=False)
     assert board.app.display.frame.any()
     board.tap("next")
     board.until(showing="starfield", pinned="")
     board.tap("auto")
-    board.until(showing="spotify_lyrics", auto=True)
+    board.until(showing="now_playing", auto=True)
     board.tap("screen_off")
     board.until(dark=True)
     assert not board.app.display.frame.any()
@@ -79,26 +79,21 @@ def test_switching_screens_during_a_song(board):
 
 def test_every_setting_works_now_and_after_a_restart(board, tmp_path):
     changes = {"display.brightness": 40, "display.night.enabled": True, "display.night.start": "00:00",
-               "display.night.end": "23:59", "display.night.brightness": 7, "spotify.show": "title",
-               "lyrics.offset_ms": -200, "rotation.dwell_seconds": 30, "rotation.skip": ["fire"]}
-    board.until(showing="spotify_lyrics")
+               "display.night.end": "23:59", "display.night.brightness": 7, "rotation.dwell_seconds": 30, "rotation.skip": ["fire"]}
+    board.until(showing="now_playing")
     board.tap("set", ["display.brightness", 40])
     board.wait(lambda state: board.app._brightness == 40)
-    before = board.app.display.frame.copy()
     for name, value in changes.items():
         board.tap("set", [name, value])
     board.until(settings=changes)
-    mode = next(m for m in board.app.manager.modes if m.priority)
-    assert (mode.settings["show"], mode.settings["offset_ms"]) == ("title", -200)
-    assert (before != board.app.display.frame).any()
     assert {m.dwell for m in board.app.manager.modes if not m.priority} == {30}
 
     board.app.close()
     home = tmp_path / "config.yaml"
     home.write_text(f"paths: {{data: {json.dumps(str(tmp_path / 'data'))}}}\ndisplay: {{brightness: 90}}\n")
     again = load_config(home)
-    assert (again.display.brightness, again.display.night.brightness, again.spotify.show) == (40, 7, "title")
-    assert again.rotation.skip == ["fire"] and again.display.chain == 2
+    assert (again.display.brightness, again.display.night.brightness) == (40, 7)
+    assert again.rotation.skip == ["fire"] and again.display.chain == 1
     assert load_config(home, ["display.brightness=55"]).display.brightness == 55     # --set still wins
     for broken in ("{", "[]", '{"display.brightness": 900, "hardware.gpio_slowdown": 9}'):
         (tmp_path / "data" / "phone.json").write_text(broken)
@@ -106,21 +101,21 @@ def test_every_setting_works_now_and_after_a_restart(board, tmp_path):
 
 
 def test_starting_on_one_screen_still_lets_the_phone_switch(config):
-    board = Board(config, (64, 32))
+    board = Board(config)
     board.app.manager.locked = "fire"
     try:
         board.until(showing="fire", pinned="fire", auto=False)
         board.tap("next")
         board.until(showing="starfield", pinned="")
         board.tap("auto")
-        board.until(showing="spotify_lyrics", auto=True)
+        board.until(showing="now_playing", auto=True)
     finally:
         board.app.close()
 
 
 def test_power_buttons(config):
     asked = []
-    board = Board(config, (64, 32), power=lambda action: asked.append(action) or "it broke")
+    board = Board(config, power=lambda action: asked.append(action) or "it broke")
     try:
         board.tap("shutdown")
         board.until(notice="it broke")

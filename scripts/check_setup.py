@@ -3,7 +3,7 @@
 
     .venv/bin/python scripts/check_setup.py
 
-Works on the Pi and on your computer. Does not touch the panels, so run it any time.
+Works on the Pi and on your computer. Does not touch the panel, so run it any time.
 """
 from __future__ import annotations
 
@@ -21,12 +21,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from lyric_matrix.config import PROJECT_DIR, ConfigError, load_config                         # noqa: E402
 from lyric_matrix.remote import local_address                                              # noqa: E402
-from lyric_matrix.services.lyrics import PROVIDERS                                         # noqa: E402
-from lyric_matrix.services.playback import Track                                          # noqa: E402
 from lyric_matrix.services.spotify import AuthRequired, SpotifyClient, SpotifyError, TokenStore  # noqa: E402
 
 SITES = {"Spotify": "https://api.spotify.com", "Weather (Open-Meteo)": "https://api.open-meteo.com"}
-TEST_SONG = Track("", "Never Gonna Give You Up", "Rick Astley", "Whenever You Need Somebody", 213_000)
 
 
 class Report:
@@ -74,7 +71,7 @@ def check_pi(report: Report, model: str, port: int) -> None:
     modules = Path("/proc/modules").read_text()
     report.check("snd_bcm2835" not in modules, "Onboard sound is off", "", "Run ./scripts/install_pi.sh, then sudo reboot.")
     report.check(output_of("systemctl", "get-default") != "graphical.target", "No desktop running", "",
-                 "Use Raspberry Pi OS Lite. A desktop makes the panels flicker.")
+                 "Use Raspberry Pi OS Lite. A desktop makes the panel flicker.")
     trouble = throttle_problem(output_of("vcgencmd", "get_throttled"))
     report.check(not trouble, "Power and temperature", trouble, "Use the official 5.1V 3A USB-C supply, and give the Pi some air.")
     report.note("Time zone", f"{time.strftime('%Z, %H:%M')}. If that is wrong: sudo raspi-config, Localisation")
@@ -87,7 +84,7 @@ def check_pi(report: Report, model: str, port: int) -> None:
         report.note("On your phone", f"http://{socket.gethostname()}.local{end} or http://{local_address()}{end}")
 
 
-def check_network(report: Report, config) -> None:
+def check_network(report: Report) -> None:
     print("\nInternet")
     for name, url in SITES.items():
         try:
@@ -95,15 +92,6 @@ def check_network(report: Report, config) -> None:
             report.check(True, name)
         except requests.RequestException as error:
             report.check(False, name, type(error).__name__, "Check Wi-Fi. The ambient modes still work without it.")
-    if config.spotify.show != "lyrics":
-        return
-    try:
-        lyrics = PROVIDERS[config.lyrics.provider]().fetch(TEST_SONG)
-        lines = len(lyrics.synced) if lyrics else 0
-        report.check(lines > 0, "Lyrics", f"{lines} timed lines for a test song",
-                     "The lyrics site answered but had nothing. Try again later.")
-    except requests.RequestException as error:
-        report.check(False, "Lyrics", type(error).__name__, "The lyrics site may be down. Try again later.")
 
 
 def check_spotify(report: Report, config) -> None:
@@ -142,15 +130,14 @@ def main() -> None:
         sys.exit(1)
     report.check((PROJECT_DIR / "config.yaml").exists(), "config.yaml", "", "cp config.example.yaml config.yaml")
     panel = config.display
-    report.note("Panels", f"{panel.cols * panel.chain}x{panel.rows * panel.parallel}, "
+    report.note("Panel", f"{panel.cols * panel.chain}x{panel.rows * panel.parallel}, "
                           f"{config.hardware.gpio_mapping}, capped at {panel.max_amps} A")
-    report.note("While music plays", f"shows {config.spotify.show}")
 
     model_file = Path("/proc/device-tree/model")
     model = model_file.read_text().strip("\0\n") if model_file.exists() else ""
     if "Raspberry Pi" in model:
         check_pi(report, model, config.remote.port)
-    check_network(report, config)
+    check_network(report)
     check_spotify(report, config)
 
     print(f"\n{report.problems} thing(s) to fix." if report.problems else "\nAll good.")

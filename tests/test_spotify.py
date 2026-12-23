@@ -84,7 +84,7 @@ def test_nothing_playing_and_podcasts(tmp_path):
 
 
 def poller(spotify, seen):
-    return SpotifyPoller(spotify, PlaybackState(), 1.0, True, [lambda track, prefetch: seen.append((track.id, prefetch))])
+    return SpotifyPoller(spotify, PlaybackState(), 1.0, lambda track: seen.append(track.id))
 
 
 def test_poller_waits_out_rate_limits_and_backs_off(tmp_path):
@@ -96,7 +96,7 @@ def test_poller_waits_out_rate_limits_and_backs_off(tmp_path):
     assert worker.step() == 2
     assert worker.step() == 4
     assert worker.step() == 1.0
-    assert seen == [("t1", False)]
+    assert seen == ["t1"]
 
 
 def test_poller_recovers_after_new_login(tmp_path):
@@ -115,7 +115,7 @@ def test_a_wifi_login_page_is_retried_soon(tmp_path, answer):
     answer.content = b"<html>Welcome to the hotel Wi-Fi"
     spotify, _ = client(tmp_path, Session([answer, Response(200, PLAYING)]))
     state = PlaybackState()
-    poller = SpotifyPoller(spotify, state, 1.0, False, [])
+    poller = SpotifyPoller(spotify, state, 1.0, lambda track: None)
     assert poller.step() == 2.0
     poller.step()
     assert state.snapshot().is_playing

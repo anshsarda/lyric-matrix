@@ -55,7 +55,7 @@ The Pi is restarting. In about a minute:
   ssh $PI
   cd lyric-matrix
   .venv/bin/python scripts/check_setup.py             # is everything ready?
-  sudo .venv/bin/python scripts/setup_panels.py       # with the panels connected
+  sudo .venv/bin/python scripts/setup_panels.py       # with the panel connected
   sudo systemctl enable --now lyric-matrix            # start now, and at every boot
 EOF
 fi

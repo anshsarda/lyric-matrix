@@ -5,7 +5,6 @@ import numpy as np
 
 from ..canvas import Canvas
 from ..draw import box, disc, line, paint
-from ..fonts import load_font
 from .base import Mode
 
 TEETH = 6
@@ -18,26 +17,13 @@ class Cassette(Mode):
     def setup(self) -> None:
         self._time = 0.0
         self._angles = [0.0, 0.5]
-        self._vu = np.zeros(2)
-        self._vu_target = np.zeros(2)
-        self._vu_timer = 0.0
 
-        # The shell keeps a cassette's shape. The deck's counter and meters go in
-        # whatever space is left: beside it on a wide panel, below it on a tall one.
+        # The shell keeps a cassette's shape.
         self._shell_w = min(self.width, self.height * 1.85)
-        beside = self.width - self._shell_w >= 28
-        scale = min(self.height / 32, self._shell_w / 59)
-        self._scale = scale
+        self._scale = scale = min(self.height / 32, self._shell_w / 59)
         self._shell_h = min(self.height, 32 * scale)
-        below = not beside and self.height - self._shell_h >= 24
-        self._left = 0.0 if beside else (self.width - self._shell_w) / 2
-        self._top = 1.0 if below else (self.height - self._shell_h) / 2
-        if beside:
-            self._deck = (int(self._shell_w) + 6, int(self.height * 0.10))    # left, top
-        elif below:
-            self._deck = (3, int(self._shell_h) + 3)
-        else:
-            self._deck = None
+        self._left = (self.width - self._shell_w) / 2
+        self._top = (self.height - self._shell_h) / 2
 
         self._hub = 4.9 * scale
         self._empty = 5.7 * scale        # radius of a bare reel
@@ -67,14 +53,6 @@ class Cassette(Mode):
             # Tape moves at one speed, so the smaller pack must spin faster.
             self._angles[i] += dt * 17 * self._scale * self.settings["tape_speed"] / radius
 
-        self._vu_timer -= dt
-        if self._vu_timer <= 0:
-            self._vu_timer = float(self.rng.uniform(0.07, 0.2))
-            beat = 0.5 + 0.4 * abs(np.sin(self._time * 3.6))
-            self._vu_target = np.clip(beat + self.rng.normal(0, 0.16, 2), 0.05, 1)
-        rate = np.where(self._vu_target > self._vu, 18, 5) * dt     # quick up, slow down
-        self._vu += (self._vu_target - self._vu) * np.minimum(rate, 1)
-
     def _pack_radii(self) -> tuple[float, float]:
         """Pack sizes now. The area of tape is conserved, not the radius."""
         played = np.clip(self._time / max(self.dwell, 1), 0, 1) * 0.96 + 0.02
@@ -87,11 +65,7 @@ class Cassette(Mode):
         self._draw_tape_path(image, radii)
         for x, radius, angle in zip(self._reel_x, radii, self._angles):
             self._draw_reel(image, x, radius, angle)
-        if self._deck:
-            self._draw_meters(image)
         canvas.put(image)
-        if self._deck:
-            self._draw_counter(canvas)
 
     def _draw_reel(self, image: np.ndarray, x: float, radius: float, angle: float) -> None:
         dx, dy = self.X - x, self.Y - self._reel_y
@@ -135,29 +109,3 @@ class Cassette(Mode):
         middle = self._left + self._shell_w / 2
         paint(image, box(self.X, self.Y, middle - 4 * s, y - 1.4 * s, middle + 4 * s, y + 0.9 * s, 0.6), (150, 152, 165))
         paint(image, box(self.X, self.Y, middle - 0.5, y - 1.0 * s, middle + 0.5, y + 0.9 * s), (32, 32, 40))
-
-    # ---- the deck -------------------------------------------------------
-
-    def _draw_meters(self, image: np.ndarray) -> None:
-        """Two stereo level meters: green, amber, red."""
-        left, top = self._deck
-        right = self.width - 3
-        segments = np.arange(left, right, 3)
-        for channel, level in enumerate(self._vu):
-            y = top + 16 + channel * 5
-            for i, x in enumerate(segments):
-                place = i / max(len(segments) - 1, 1)
-                color = (30, 215, 70) if place < 0.62 else (250, 175, 20) if place < 0.85 else (255, 40, 24)
-                lit = 1.0 if place <= level else 0.09
-                image[y:y + 3, x:x + 2] = np.array(color, np.float32) * lit
-
-    def _draw_counter(self, canvas: Canvas) -> None:
-        """Tape counter and a play light."""
-        left, y = self._deck
-        font = load_font("6x13B")
-        count = f"{int(self._time * 2.5) % 1000:03d}"
-        canvas.text(font, count, left, y, (255, 150, 40))
-        play = np.array([[1, 0, 0, 0], [1, 1, 0, 0], [1, 1, 1, 0], [1, 1, 1, 1], [1, 1, 1, 0], [1, 1, 0, 0], [1, 0, 0, 0]], bool)
-        canvas.mask(play, left + 26, y + 4, (40, 225, 90))
-        if self.width - left > 50:
-            canvas.text(self.small_font, "PLAY", left + 34, y + 5, (70, 95, 80))
