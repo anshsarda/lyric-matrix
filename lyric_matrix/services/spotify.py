@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
-import os
+import math
 import threading
 import time
 from dataclasses import dataclass
@@ -12,6 +12,7 @@ from typing import Callable
 
 import requests
 
+from ..files import save_text
 from .playback import PlaybackState, Track
 from .worker import PeriodicWorker
 
@@ -25,6 +26,11 @@ TIMEOUT = (3.05, 6)
 # Refresh tokens expire six months after you authorize,
 # and refreshing does not extend that. Warn a couple of weeks early.
 REAUTH_WARNING_SECONDS = 165 * 24 * 3600
+
+LOGIN_RETRY_SECONDS = 600     # a refused login is nearly always final, but Spotify has bad days too
+LONGEST_WAIT = 24 * 3600
+QUIET_AFTER = 300             # with no music for this long, ask less often
+QUIET_POLL_SECONDS = 3.0
 
 
 class SpotifyError(Exception):
@@ -61,17 +67,12 @@ class TokenStore:
             return Token(**json.loads(self.path.read_text()))
         except FileNotFoundError:
             return None
-        except (ValueError, TypeError) as error:
+        except (OSError, ValueError, TypeError) as error:
             log.error("token_file_unreadable", extra={"path": str(self.path), "reason": str(error)})
             return None
 
     def save(self, token: Token) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.path.with_suffix(".tmp")
-        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(descriptor, "w") as file:
-            json.dump(vars(token), file)
-        temporary.replace(self.path)  # atomic, so a power cut can't leave half a file
+        save_text(self.path, json.dumps(vars(token)), private=True)
 
 
 def request_token(client_id: str, client_secret: str, form: dict, session=requests) -> dict:
@@ -105,11 +106,13 @@ def _rate_limit_from(response: requests.Response) -> RateLimited:
         retry_after = float(response.headers.get("Retry-After", 5))
     except ValueError:
         retry_after = 5.0
+    if not math.isfinite(retry_after):
+        retry_after = 5.0
     try:
         reason = response.json()["error"].get("reason", "")
     except (ValueError, KeyError, TypeError, AttributeError):
         reason = ""
-    return RateLimited(max(retry_after, 1.0), reason)
+    return RateLimited(min(max(retry_after, 1.0), LONGEST_WAIT), reason)
 
 
 class SpotifyClient:
@@ -171,6 +174,9 @@ class SpotifyClient:
         if token is None:
             raise AuthRequired("no saved login. Run scripts/spotify_auth.py")
         if force_refresh or time.time() > token.expires_at - 60:
+            newer = self._store.load()
+            if newer and newer.authorized_at > token.authorized_at:
+                token = self._token = newer      # send_to_pi.sh just brought a new login, so don't save over it
             body = request_token(self._id, self._secret,
                                  {"grant_type": "refresh_token", "refresh_token": token.refresh_token},
                                  self._session)
@@ -192,11 +198,11 @@ def parse_track(item: dict | None) -> Track | None:
     album = item.get("album") or {}
     images = sorted(album.get("images") or [], key=lambda i: i.get("width") or 0)
     # The smallest image still has more pixels than the panel does.
-    art = next((i["url"] for i in images if (i.get("width") or 0) >= 64), images[0]["url"] if images else "")
+    art = next((i for i in images if (i.get("width") or 0) >= 64), images[0] if images else {}).get("url") or ""
     return Track(
         id=item.get("id") or item.get("uri") or item.get("name", ""),  # local files have no id
-        name=item.get("name") or "",
-        artist=", ".join(a["name"] for a in item.get("artists") or [] if a.get("name")),
+        name=item.get("name") or "Unknown song",
+        artist=", ".join(a["name"] for a in item.get("artists") or [] if a and a.get("name")),
         album=album.get("name") or "",
         duration_ms=int(item.get("duration_ms") or 0),
         art_url=art,
@@ -217,30 +223,42 @@ class SpotifyPoller(PeriodicWorker):
         self._on_track = on_track
         self._current_id: str | None = None
         self._failures = 0
+        self._login_retry_at = 0.0
+        self._quiet_since: float | None = None
         self.auth_required = threading.Event()
+        self.problem = ""          # for the phone page
 
     def step(self) -> float:
         try:
-            if self.auth_required.is_set() and not self._client.reload_token():
+            waiting = self.auth_required.is_set() and time.monotonic() < self._login_retry_at
+            if waiting and not self._client.reload_token():
                 return 30.0
             track, progress, playing, round_trip = self._client.currently_playing()
         except AuthRequired as error:
             if not self.auth_required.is_set():
                 log.critical("spotify_login_needed", extra={"reason": str(error)})
             self.auth_required.set()
+            self._login_retry_at = time.monotonic() + LOGIN_RETRY_SECONDS
             return 30.0
         except RateLimited as error:
             log.warning("spotify_rate_limited", extra={"wait_s": error.retry_after, "reason": error.reason})
+            if error.retry_after > 60:
+                self.problem = f"Spotify asked the board to wait {_in_words(error.retry_after)}. It will carry on by itself."
             return error.retry_after
         except SpotifyError as error:
             self._failures += 1
             wait = min(2.0 ** self._failures, 30.0)
             log.warning("spotify_poll_failed", extra={"reason": str(error), "retry_in_s": wait})
+            if self._failures >= 4:
+                self.problem = "The board can't reach Spotify right now. It keeps trying."
+                if "returned 403" in str(error):
+                    self.problem = "Spotify is refusing the board. Check that your Premium plan is still active."
             return wait
 
         if self._failures or self.auth_required.is_set():
             log.info("spotify_connected")
         self._failures = 0
+        self.problem = ""
         self.auth_required.clear()
         self._state.apply_poll(track, progress, playing, round_trip)
 
@@ -259,5 +277,14 @@ class SpotifyPoller(PeriodicWorker):
         if track and playing:
             # Catch the track change right as it happens instead of up to a second late.
             remaining = (track.duration_ms - progress) / 1000 + 0.15
+            self._quiet_since = None
             return min(self._poll_seconds, max(remaining, 0.25))
-        return self._poll_seconds
+        now = time.monotonic()
+        if self._quiet_since is None:
+            self._quiet_since = now
+        # Spotify limits how much an app may ask, and most of a day is silence.
+        return self._poll_seconds if now - self._quiet_since < QUIET_AFTER else max(self._poll_seconds, QUIET_POLL_SECONDS)
+
+
+def _in_words(seconds: float) -> str:
+    return f"{math.ceil(seconds / 60)} minutes" if seconds < 5400 else f"about {round(seconds / 3600)} hours"

@@ -57,7 +57,7 @@ jobs:
         run: |
           apt-get update && apt-get install -y sudo
           useradd -m pi && echo "pi ALL=(ALL) NOPASSWD: ALL" >/etc/sudoers.d/pi
-          mkdir -p /boot/firmware /etc/modprobe.d
+          mkdir -p /boot/firmware /etc/modprobe.d /etc/NetworkManager/conf.d
           printf 'dtparam=audio=on\ncamera_auto_detect=1\ndtoverlay=vc4-kms-v3d\n[all]\n' >/boot/firmware/config.txt
           echo "console=serial0,115200 root=PARTUUID=1 rootfstype=ext4 rootwait" >/boot/firmware/cmdline.txt
           printf '#!/bin/sh\necho "systemctl $*"\n' >/usr/local/bin/systemctl && chmod +x /usr/local/bin/systemctl
@@ -72,6 +72,7 @@ jobs:
         run: |
           set -x
           cd /home/pi/lyric-matrix
+          grep -q '^autoconnect-retries-default=0$' /etc/NetworkManager/conf.d/lyric-matrix.conf
           [ "$(grep -c 'audio=off' /boot/firmware/config.txt)" = 1 ] && ! grep -q 'audio=on' /boot/firmware/config.txt
           [ "$(wc -l </boot/firmware/cmdline.txt)" = 1 ] && [ "$(grep -o isolcpus /boot/firmware/cmdline.txt | wc -l)" = 1 ]
           [ "$(stat -c '%U %a' config.yaml)" = "pi 600" ]

@@ -51,6 +51,15 @@ if [ "${1:-}" = "--isolate-cpu" ]; then
   fi
 fi
 
+echo "== Wi-Fi that comes back by itself"
+if [ -d /etc/NetworkManager/conf.d ]; then
+  # 0 means keep trying forever. By default it gives up for a while after four
+  # failures, like when a router restarts. 2 turns off Wi-Fi power saving, which
+  # makes the phone page slow to answer.
+  printf '[main]\nautoconnect-retries-default=0\n\n[connection]\nwifi.powersave=2\n' \
+    | sudo tee /etc/NetworkManager/conf.d/lyric-matrix.conf >/dev/null
+fi
+
 echo "== Config and service"
 [ -f "$PROJECT/config.yaml" ] || cp "$PROJECT/config.example.yaml" "$PROJECT/config.yaml"
 chmod 600 "$PROJECT/config.yaml"

@@ -7,11 +7,12 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 import threading
 from pathlib import Path
 from typing import Any, Callable
+
+from .files import save_text
 
 log = logging.getLogger(__name__)
 
@@ -92,13 +93,7 @@ class PhoneSettings:
             if not self._unsaved:
                 return
             try:
-                self._folder.mkdir(parents=True, exist_ok=True)
-                temporary = self._folder / "phone.json.new"
-                with temporary.open("w") as file:
-                    json.dump(self._changed, file, indent=2)
-                    file.flush()
-                    os.fsync(file.fileno())      # survives someone pulling the plug
-                temporary.replace(self._folder / "phone.json")
+                save_text(self._folder / "phone.json", json.dumps(self._changed, indent=2))
                 self._unsaved = False
             except OSError as error:
                 log.warning("phone_settings_not_saved", extra={"reason": str(error)})

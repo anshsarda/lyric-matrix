@@ -6,6 +6,8 @@ import threading
 
 log = logging.getLogger(__name__)
 
+LONGEST_WAIT = 24 * 3600.0
+
 
 class PeriodicWorker:
     """Calls step() in a loop. step() returns how many seconds to wait.
@@ -32,8 +34,8 @@ class PeriodicWorker:
     def _loop(self) -> None:
         while not self._stop.is_set():
             try:
-                wait = self.step()
+                wait = min(max(self.step(), 0.05), LONGEST_WAIT)
             except Exception:
                 log.exception("worker_step_failed", extra={"worker": self.name})
                 wait = self.error_wait
-            self._stop.wait(max(wait, 0.05))
+            self._stop.wait(wait)

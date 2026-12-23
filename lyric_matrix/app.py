@@ -134,7 +134,7 @@ class App:
 
         level = self._schedule.level_at(datetime.now()) + self._brightness_offset
         level = max(1, min(100, level))
-        code = self._code.frame() if self._code else None
+        code = self._phone_code()
         self.display.solid = code is not None
         if code is not None:
             frame = code
@@ -144,6 +144,14 @@ class App:
         frame = np.zeros_like(frame) if self._dark and code is None else self._limiter.apply(frame, level)
         self.display.show(frame)
         return frame
+
+    def _phone_code(self) -> np.ndarray | None:
+        try:
+            return self._code.frame() if self._code else None
+        except Exception:
+            log.exception("phone_code_failed")
+            self._code = None      # the display matters more than the code
+            return None
 
     def stop(self) -> None:
         self._running = False
@@ -165,33 +173,39 @@ class App:
         while not self._commands.empty():       # from the phone page, which runs on another thread
             events.append(self._commands.get())
         for event, value in events:
-            self._notice = ""
-            if event in ("next", "auto", "show", "screen_on"):
-                self._dark = False
-            if self._code and event == "code":
-                self._code.show()
-            elif self._code and event in ("next", "auto", "show", "opened"):
-                self._code.hide()
-            if event == "quit":
-                self.stop()
-            elif event == "next":
-                self.manager.skip()
-            elif event == "auto":
-                self.manager.auto()
-            elif event == "show":
-                self.manager.show(value)
-            elif event == "screen_off":
-                self._dark = True
-            elif event == "set":
-                self._change_setting(*value)
-            elif event in ("restart", "shutdown"):
-                self._pool.submit(self._use_power, event)
-            elif event == "play_pause" and self._demo:
-                self._demo.toggle()
-            elif event == "brighter":
-                self._brightness_offset = min(self._brightness_offset + 5, 95)
-            elif event == "dimmer":
-                self._brightness_offset = max(self._brightness_offset - 5, -95)
+            try:
+                self._handle(event, value)
+            except Exception:
+                log.exception("command_failed", extra={"command": event})
+
+    def _handle(self, event: str, value) -> None:
+        self._notice = ""
+        if event in ("next", "auto", "show", "screen_on"):
+            self._dark = False
+        if self._code and event == "code":
+            self._code.show()
+        elif self._code and event in ("next", "auto", "show", "opened"):
+            self._code.hide()
+        if event == "quit":
+            self.stop()
+        elif event == "next":
+            self.manager.skip()
+        elif event == "auto":
+            self.manager.auto()
+        elif event == "show":
+            self.manager.show(value)
+        elif event == "screen_off":
+            self._dark = True
+        elif event == "set":
+            self._change_setting(*value)
+        elif event in ("restart", "shutdown"):
+            self._pool.submit(self._use_power, event)
+        elif event == "play_pause" and self._demo:
+            self._demo.toggle()
+        elif event == "brighter":
+            self._brightness_offset = min(self._brightness_offset + 5, 95)
+        elif event == "dimmer":
+            self._brightness_offset = max(self._brightness_offset - 5, -95)
 
     def _change_setting(self, name: str, value) -> None:
         """The phone page changed a setting. Use it now, and after a restart."""
@@ -213,6 +227,8 @@ class App:
         song = f"{now.track.name} by {now.track.artist}" if now.track and now.is_playing else ""
         pinned = manager.pinned or manager.locked
         notice = self._notice
+        if self._poller and self._poller.problem:
+            notice = notice or self._poller.problem
         if self._poller and self._poller.auth_required.is_set():
             notice = "Spotify needs you to log in again, from your computer. The README says how."
         return {"screens": manager.screens, "showing": manager.showing, "pinned": pinned,

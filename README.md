@@ -216,7 +216,7 @@ Open-Meteo ---------> WeatherService -+    (read     (transitions,              
    background threads                      render thread, 60fps
 ```
 
-- **Failures.** 401 refreshes the token and retries. 429 waits as long as `Retry-After` says. Lost network backs off, and after 12 seconds without a good poll the song gives way to ambient modes. A frozen render loop is restarted by systemd.
+- **Failures.** 401 refreshes the token and retries. 429 waits as long as `Retry-After` says. Lost network backs off, and after 12 seconds without a good poll the song gives way to ambient modes. A refused login is tried again every ten minutes, in case Spotify was at fault. A frozen render loop is restarted by systemd. Everything the board saves is swapped in whole, so pulling the plug is safe for those files.
 
 ```
 lyric_matrix/
@@ -250,5 +250,5 @@ It never changes your global git config.
 ## Known limits
 
 - This has not run on the real panel yet. The settings are checked against the real library, but the first power-on is the real test.
-- The bitmap fonts cover Latin, Greek and Cyrillic. Titles in Japanese, Korean, Chinese and similar scripts show as question marks.
+- Titles can be in Latin, Greek, Cyrillic, Hebrew, Japanese, Korean or Chinese. Arabic, Hindi and a few others show as question marks. Emoji are left out.
 - Podcasts are treated as nothing playing.
