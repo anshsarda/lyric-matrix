@@ -16,6 +16,7 @@ log = logging.getLogger(__name__)
 
 FIRST_QUARANTINE = 60.0
 LONGEST_QUARANTINE = 3600.0
+START_OVER = 12 * 3600.0     # a mode left on for days loses precision in its clock, and would start to stutter
 MUSIC_GAP = 600.0     # after this long with no music, the next song may take over again
 
 
@@ -44,6 +45,7 @@ class ModeManager:
         self._abandoned: list[tuple[Mode, Future]] = []
 
         self._elapsed = 0.0       # how long the current mode has been up
+        self._since_setup = 0.0   # the same, but staying on for another turn does not reset it
         self._blend = 0.0         # progress of the running transition
         self._blend_seconds = 1.0
         self._blend_style = transitions.crossfade
@@ -137,8 +139,9 @@ class ModeManager:
 
     def _target(self) -> Mode | None:
         """The mode we are already heading for."""
-        if self._preparing:
-            return self._preparing[0]
+        preparing = self._preparing      # the phone page asks from another thread, so look only once
+        if preparing:
+            return preparing[0]
         return self.incoming or self.current
 
     def _wanted(self) -> Mode | None:
@@ -228,7 +231,7 @@ class ModeManager:
         if self.current:
             self._teardown(self.current)
         self.current, self.incoming = self.incoming, None
-        self._elapsed = 0.0
+        self._elapsed = self._since_setup = 0.0
 
     def _teardown(self, mode: Mode) -> None:
         try:
@@ -247,6 +250,9 @@ class ModeManager:
 
     def _draw(self, dt: float) -> np.ndarray:
         self._elapsed += dt
+        self._since_setup += dt
+        if self.current and self.current.priority == 0 and self._since_setup > START_OVER:
+            self._start_over(self.current)
         if self.current and not self._run(self.current, self._front, dt):
             self.current = None
             self._front.clear()
@@ -262,6 +268,15 @@ class ModeManager:
             return self._front.px
         old = self._front.px if self.current else np.zeros_like(self._front.px)
         return self._blend_style(old, self._back.px, self._blend, self._noise)
+
+    def _start_over(self, mode: Mode) -> None:
+        self._since_setup = 0.0
+        self._teardown(mode)
+        try:
+            mode.setup()
+        except Exception:
+            self._crashed(mode, "setup")
+            self.current = None
 
     def _run(self, mode: Mode, canvas: Canvas, dt: float) -> bool:
         """Run one frame. On a crash, clean up and return False."""

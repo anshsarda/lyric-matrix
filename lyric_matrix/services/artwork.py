@@ -13,6 +13,7 @@ import requests
 from PIL import Image
 
 from ..color import RGB, dominant_colors
+from ..files import save_text
 from .playback import Track
 
 log = logging.getLogger(__name__)
@@ -35,6 +36,7 @@ class ArtworkService:
         self._pool = pool
         self._file = memory_file
         self._lock = threading.Lock()
+        self._saving = threading.Lock()
         self._wanted = ""
         self._last = self._load()
 
@@ -54,8 +56,8 @@ class ArtworkService:
                 return  # the track changed while this was downloading
             self._last = art
         try:
-            self._file.parent.mkdir(parents=True, exist_ok=True)
-            self._file.write_text(json.dumps({"title": art.title, "artist": art.artist, "colors": art.colors}))
+            with self._saving:       # two quick skips must not write at once
+                save_text(self._file, json.dumps({"title": art.title, "artist": art.artist, "colors": art.colors}))
         except OSError as error:
             log.warning("artwork_memory_write_failed", extra={"reason": str(error)})
 

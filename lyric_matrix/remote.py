@@ -12,6 +12,7 @@ import shutil
 import socket
 import socketserver
 import subprocess
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -65,6 +66,10 @@ class _Server(ThreadingHTTPServer):
         # Skips HTTPServer's own setup, which looks up this machine's name. That can hang for seconds on a Mac.
         socketserver.BaseServer.__init__(self, listener.getsockname(), handler)
         self.socket = listener
+
+    def handle_error(self, request, client_address) -> None:
+        """Phones hang up halfway all the time, which is not worth a page of log each."""
+        log.debug("phone_page_error", extra={"reason": repr(sys.exc_info()[1])})
 
 
 def _handler(status: Callable[[], dict], send: Callable[[tuple[str, Any]], None]):
@@ -133,12 +138,12 @@ def _is_our_address(host: str) -> bool:
 
 def local_address() -> str:
     """This machine's address on the Wi-Fi."""
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        try:
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.connect(("192.0.2.1", 9))     # sends nothing. It only picks the network that would be used
             return sock.getsockname()[0]
-        except OSError:
-            return "127.0.0.1"
+    except OSError:
+        return "127.0.0.1"
 
 
 class ShortName:

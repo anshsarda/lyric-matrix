@@ -91,8 +91,8 @@ def load_config(path: Path | None = None, overrides: Iterable[str] = ()) -> Sect
     user: dict = {}
     if path.exists():
         try:
-            user = yaml.safe_load(path.read_text()) or {}
-        except yaml.YAMLError as error:
+            user = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        except (yaml.YAMLError, UnicodeDecodeError) as error:
             raise ConfigError(f"{path} is not valid YAML: {error}") from error
         if not isinstance(user, dict):
             raise ConfigError(f"{path} should be a list of sections like `display:`")
@@ -111,7 +111,10 @@ def load_config(path: Path | None = None, overrides: Iterable[str] = ()) -> Sect
 
     config.paths["data"] = PROJECT_DIR / config.paths.data
     config["source_path"] = path
-    _validate(config)
+    try:
+        _validate(config)
+    except (TypeError, AttributeError) as error:
+        raise ConfigError(f"a setting has the wrong kind of value: {error}") from error
     return config
 
 
@@ -152,6 +155,13 @@ def _validate(config: Section) -> None:
         except ValueError:
             raise ConfigError(f'display.night.{key} must look like "22:30", with quotes') from None
     require(config.rotation.dwell_seconds > 0, "rotation.dwell_seconds must be above 0")
+    for key in ("order", "skip"):
+        names = config.rotation[key]
+        require(isinstance(names, list) and all(isinstance(name, str) for name in names),
+                f"rotation.{key} must be a list, like [fire, shark]")
+    for key in ("latitude", "longitude", "refresh_minutes"):
+        require(isinstance(config.weather[key], (int, float)), f"weather.{key} must be a number")
+    require(config.weather.refresh_minutes >= 1, "weather.refresh_minutes must be at least 1")
     require(config.weather.units in ("fahrenheit", "celsius"), "weather.units must be fahrenheit or celsius")
     require(config.spotify.poll_seconds >= 0.5, "spotify.poll_seconds must be at least 0.5")
     port = config.remote.port

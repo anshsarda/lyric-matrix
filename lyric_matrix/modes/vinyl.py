@@ -57,7 +57,7 @@ class Vinyl(Mode):
 
     def update(self, dt: float) -> None:
         self._time += dt
-        self._angle += dt * self.settings["rpm"] / 60 * 2 * np.pi
+        self._angle = (self._angle + dt * self.settings["rpm"] / 60 * 2 * np.pi) % (2 * np.pi)
 
     def render(self, canvas: Canvas) -> None:
         image = self._plinth.copy()

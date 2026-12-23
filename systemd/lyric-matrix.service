@@ -1,7 +1,9 @@
 # scripts/install_pi.sh fills in @PROJECT@ and installs this.
 [Unit]
-Description=LED matrix lyrics and ambient display
+Description=LED matrix song and ambient display
 After=network.target sound.target
+# Never give up on restarting it.
+StartLimitIntervalSec=0
 
 [Service]
 # Starts as root because the panel library needs the hardware timers. Once they

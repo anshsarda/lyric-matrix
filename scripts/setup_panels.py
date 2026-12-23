@@ -16,6 +16,7 @@ from typing import Callable
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from lyric_matrix.config import PROJECT_DIR, load_config, set_value     # noqa: E402
+from lyric_matrix.files import save_text                                # noqa: E402
 
 MAX_SLOWDOWN = 6
 COLORS = {"r": "red", "g": "green", "b": "blue"}
@@ -148,7 +149,7 @@ def main() -> None:
     changed = {key: value for key, value in after.items() if value != before[key]}
     for key, value in changed.items():
         text = set_value(text, "hardware", key, value)
-    path.write_text(text)       # written in place, so the file keeps its owner
+    save_text(path, text)
     print("\nThe panel is good.", f"Saved {changed} to config.yaml." if changed else "No settings needed changing.")
     print("Start the display:  sudo systemctl enable --now lyric-matrix")
 
