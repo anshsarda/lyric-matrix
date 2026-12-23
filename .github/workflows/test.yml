@@ -21,3 +21,60 @@ jobs:
           commit=$(sed -n 's/^MATRIX_COMMIT=//p' scripts/install_pi.sh)
           .venv/bin/pip install "git+https://github.com/hzeller/rpi-rgb-led-matrix@$commit"
       - run: .venv/bin/python -m pytest -q
+
+  # The README's quick start and send_to_pi.sh, with the Mac's own rsync and bash.
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -r requirements-dev.txt
+      - run: .venv/bin/python -m lyric_matrix --sim --demo --seconds 12
+        env:
+          SDL_VIDEODRIVER: dummy
+      - run: .venv/bin/python -m pytest -q --ignore tests/test_modes.py
+      - run: PATH="/usr/bin:$PATH" /bin/bash tests/send_to_pi_test.sh
+
+  # The real installer on Debian 13 for ARM, which Raspberry Pi OS is built from.
+  # Only the parts a container cannot have are faked: the model name, boot files and systemd.
+  pi-install:
+    runs-on: ubuntu-24.04-arm
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Look like a fresh Pi
+        run: |
+          apt-get update && apt-get install -y sudo
+          useradd -m pi && echo "pi ALL=(ALL) NOPASSWD: ALL" >/etc/sudoers.d/pi
+          mkdir -p /boot/firmware /etc/modprobe.d
+          printf 'dtparam=audio=on\ncamera_auto_detect=1\ndtoverlay=vc4-kms-v3d\n[all]\n' >/boot/firmware/config.txt
+          echo "console=serial0,115200 root=PARTUUID=1 rootfstype=ext4 rootwait" >/boot/firmware/cmdline.txt
+          printf '#!/bin/sh\necho "systemctl $*"\n' >/usr/local/bin/systemctl && chmod +x /usr/local/bin/systemctl
+          echo "Raspberry Pi 4 Model B Rev 1.5" >/tmp/model
+          cp -r . /home/pi/lyric-matrix && chown -R pi:pi /home/pi/lyric-matrix
+      - name: Install, twice
+        run: |
+          sudo -u pi PI_MODEL_FILE=/tmp/model /home/pi/lyric-matrix/scripts/install_pi.sh
+          sudo -u pi PI_MODEL_FILE=/tmp/model /home/pi/lyric-matrix/scripts/install_pi.sh --isolate-cpu
+          sudo -u pi PI_MODEL_FILE=/tmp/model /home/pi/lyric-matrix/scripts/install_pi.sh --isolate-cpu
+      - name: Check what it left behind
+        run: |
+          set -x
+          cd /home/pi/lyric-matrix
+          [ "$(grep -c 'audio=off' /boot/firmware/config.txt)" = 1 ] && ! grep -q 'audio=on' /boot/firmware/config.txt
+          [ "$(wc -l </boot/firmware/cmdline.txt)" = 1 ] && [ "$(grep -o isolcpus /boot/firmware/cmdline.txt | wc -l)" = 1 ]
+          [ "$(stat -c '%U %a' config.yaml)" = "pi 600" ]
+          grep -q "^ExecStart=/home/pi/lyric-matrix/.venv/bin/python" /etc/systemd/system/lyric-matrix.service
+          rm /usr/local/bin/systemctl && apt-get install -y systemd >/dev/null
+          systemd-analyze verify /etc/systemd/system/lyric-matrix.service
+      - name: Run the tests with what it installed
+        run: |
+          cd /home/pi/lyric-matrix
+          sudo -u pi .venv/bin/pip install -q pytest
+          sudo -u pi .venv/bin/python -m pytest -q
+          sudo -u pi .venv/bin/python scripts/preview_modes.py --at 1 4 --out /tmp/previews
+          sudo -u pi timeout 60 .venv/bin/python -m lyric_matrix --headless --demo --seconds 12

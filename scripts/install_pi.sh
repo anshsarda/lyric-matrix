@@ -17,7 +17,7 @@ if [ "$(id -u)" -eq 0 ]; then
   echo "Run this as your normal user, without sudo." >&2
   exit 1
 fi
-if ! grep -q "Raspberry Pi" /proc/device-tree/model 2>/dev/null; then
+if ! grep -q "Raspberry Pi" "${PI_MODEL_FILE:-/proc/device-tree/model}" 2>/dev/null; then
   echo "This does not look like a Raspberry Pi. On a computer, see 'Try it now' in the README." >&2
   exit 1
 fi
@@ -31,7 +31,7 @@ sudo apt-get install -y git build-essential cmake python3-dev python3-venv pytho
 
 echo "== Python environment"
 # --system-site-packages makes the environment use those same Debian packages.
-[ -d "$PROJECT/.venv" ] || python3 -m venv --system-site-packages "$PROJECT/.venv"
+[ -x "$PROJECT/.venv/bin/pip" ] || python3 -m venv --system-site-packages "$PROJECT/.venv"
 "$PROJECT/.venv/bin/pip" install -r "$PROJECT/requirements.txt"
 if ! "$PROJECT/.venv/bin/python" -c "import rgbmatrix" 2>/dev/null; then
   "$PROJECT/.venv/bin/pip" install "git+https://github.com/hzeller/rpi-rgb-led-matrix@$MATRIX_COMMIT"

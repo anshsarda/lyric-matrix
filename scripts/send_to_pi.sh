@@ -17,19 +17,21 @@ if [ -z "$PI" ] || { [ -n "$PUSH_CONFIG" ] && [ "$PUSH_CONFIG" != "--push-config
 fi
 
 # Share one connection, so you type the Pi's password once.
-CONTROL="$(mktemp -d)/ssh"
-export RSYNC_RSH="ssh -o ControlMaster=auto -o ControlPath=$CONTROL -o ControlPersist=60"
-on_pi() { $RSYNC_RSH -t "$PI" "$@"; }
+# The path is short because macOS limits how long it can be.
+CONTROL="$(mktemp -d /tmp/lm.XXXXXX)/ssh"
+SSH="ssh -o ControlMaster=auto -o ControlPath=$CONTROL -o ControlPersist=60"
+on_pi() { $SSH -t "$PI" "$@"; }
 
 echo "== Copying to $PI"
-rsync -az --exclude .git --exclude .venv --exclude __pycache__ --exclude .pytest_cache \
+# --delete also removes files you deleted here, like an old mode. It skips whatever is excluded.
+rsync -az --delete -e "$SSH" --exclude .git --exclude .venv --exclude __pycache__ --exclude .pytest_cache \
   --exclude previews --exclude config.yaml --exclude data ./ "$PI:lyric-matrix/"
 
 KEEP=--ignore-existing
 [ "$PUSH_CONFIG" = "--push-config" ] && KEEP=
-[ -f config.yaml ] && rsync -az --checksum $KEEP config.yaml "$PI:lyric-matrix/"
+[ -f config.yaml ] && rsync -az --checksum -e "$SSH" $KEEP config.yaml "$PI:lyric-matrix/"
 if [ -f data/spotify_token.json ]; then
-  rsync -az --checksum $KEEP data/spotify_token.json "$PI:lyric-matrix/data/"
+  rsync -az --checksum -e "$SSH" $KEEP data/spotify_token.json "$PI:lyric-matrix/data/"
 fi
 
 echo "== Installing. The first time takes several minutes"

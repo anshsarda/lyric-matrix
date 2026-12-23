@@ -19,10 +19,12 @@ import requests
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from lyric_matrix.config import PROJECT_DIR, ConfigError, load_config                         # noqa: E402
+from lyric_matrix.services.lyrics import PROVIDERS                                         # noqa: E402
+from lyric_matrix.services.playback import Track                                          # noqa: E402
 from lyric_matrix.services.spotify import AuthRequired, SpotifyClient, SpotifyError, TokenStore  # noqa: E402
 
-SITES = {"Spotify": "https://api.spotify.com", "Lyrics (LRCLIB)": "https://lrclib.net",
-         "Weather (Open-Meteo)": "https://api.open-meteo.com"}
+SITES = {"Spotify": "https://api.spotify.com", "Weather (Open-Meteo)": "https://api.open-meteo.com"}
+TEST_SONG = Track("", "Never Gonna Give You Up", "Rick Astley", "Whenever You Need Somebody", 213_000)
 
 
 class Report:
@@ -78,7 +80,7 @@ def check_pi(report: Report, model: str) -> None:
     report.note("Starts at boot", f"{state}, {output_of('systemctl', 'is-active', 'lyric-matrix') or 'unknown'} now")
 
 
-def check_network(report: Report) -> None:
+def check_network(report: Report, config) -> None:
     print("\nInternet")
     for name, url in SITES.items():
         try:
@@ -86,6 +88,15 @@ def check_network(report: Report) -> None:
             report.check(True, name)
         except requests.RequestException as error:
             report.check(False, name, type(error).__name__, "Check Wi-Fi. The ambient modes still work without it.")
+    if config.spotify.show != "lyrics":
+        return
+    try:
+        lyrics = PROVIDERS[config.lyrics.provider]().fetch(TEST_SONG)
+        lines = len(lyrics.synced) if lyrics else 0
+        report.check(lines > 0, "Lyrics", f"{lines} timed lines for a test song",
+                     "The lyrics site answered but had nothing. Try again later.")
+    except requests.RequestException as error:
+        report.check(False, "Lyrics", type(error).__name__, "The lyrics site may be down. Try again later.")
 
 
 def check_spotify(report: Report, config) -> None:
@@ -132,7 +143,7 @@ def main() -> None:
     model = model_file.read_text().strip("\0\n") if model_file.exists() else ""
     if "Raspberry Pi" in model:
         check_pi(report, model)
-    check_network(report)
+    check_network(report, config)
     check_spotify(report, config)
 
     print(f"\n{report.problems} thing(s) to fix." if report.problems else "\nAll good.")

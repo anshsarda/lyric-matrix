@@ -9,7 +9,7 @@ An LED matrix that shows time-synced lyrics (or just the title and artist) while
 
 ## Try it now
 
-No hardware or accounts needed. Python 3.11 or newer.
+No hardware or accounts needed. Check `python3 --version` first: it must be 3.11 or newer, and the one that comes with a Mac is often older. If so, install a current one from [python.org](https://www.python.org/downloads/).
 
 ```
 python3 -m venv .venv
@@ -71,9 +71,9 @@ Unplug **both** supplies before touching anything. The HAT can feed the Pi from 
 
 ## Set up the Pi
 
-**1. Write the SD card.** In Raspberry Pi Imager pick Raspberry Pi 4, then Raspberry Pi OS **Lite (64-bit)**, listed under "Raspberry Pi OS (other)". On the Customisation screens set the hostname to `ledboard`, a username, your time zone and Wi-Fi, and turn on SSH.
+**1. Write the SD card.** In [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (version 2 or newer) pick Raspberry Pi 4, then Raspberry Pi OS **Lite (64-bit)**, listed under "Raspberry Pi OS (other)". On the Customisation screens set the hostname to `ledboard`, a username, your time zone and Wi-Fi, and turn on SSH.
 
-**2. Install, with one command from your computer.** The Pi only needs USB-C power for this. No panels yet.
+**2. Install, with one command from your computer.** Put the card in the Pi and plug in only its USB-C power. No panels yet. Give it five minutes for its first start. The Pi's password is the one you chose in Imager, and nothing shows while you type it.
 
 ```
 ./scripts/send_to_pi.sh YOU@ledboard.local

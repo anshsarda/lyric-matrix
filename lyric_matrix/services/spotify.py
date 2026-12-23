@@ -86,7 +86,18 @@ def request_token(client_id: str, client_secret: str, form: dict, session=reques
         raise _rate_limit_from(response)
     if not response.ok:
         raise SpotifyError(f"token endpoint returned {response.status_code}")
-    return response.json()
+    return _json(response)
+
+
+def _json(response: requests.Response) -> dict:
+    """Hotel and cafe Wi-Fi login pages answer 200 with HTML, so treat that as a network problem."""
+    try:
+        body = response.json()
+    except ValueError as error:
+        raise SpotifyError("got a web page instead of data. Does this Wi-Fi need a login?") from error
+    if not isinstance(body, dict):
+        raise SpotifyError("got an unexpected answer")
+    return body
 
 
 def _rate_limit_from(response: requests.Response) -> RateLimited:
@@ -131,7 +142,7 @@ class SpotifyClient:
         round_trip = response.elapsed.total_seconds()
         if response.status_code == 204 or not response.content:
             return None, 0.0, False, round_trip
-        body = response.json()
+        body = _json(response)
         track = parse_track(body.get("item"))
         return track, float(body.get("progress_ms") or 0), bool(body.get("is_playing")), round_trip
 
@@ -139,7 +150,7 @@ class SpotifyClient:
         response = self._get("/me/player/queue")
         if not response.content:
             return None
-        queue = response.json().get("queue") or []
+        queue = _json(response).get("queue") or []
         return parse_track(queue[0]) if queue else None
 
     def _get(self, path: str) -> requests.Response:
