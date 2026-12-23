@@ -23,8 +23,7 @@ from .phone_settings import PhoneSettings
 from .phone_code import PhoneCode
 from .remote import RemoteControl, local_address
 from .services.artwork import ArtworkService
-from .services.demo import DemoLyrics, DemoPlayer
-from .services.lyrics import PROVIDERS, LyricsCache, LyricsService
+from .services.demo import DemoPlayer
 from .services.playback import PlaybackState
 from .services.spotify import SpotifyClient, SpotifyPoller, TokenStore
 from .services.weather import WeatherService
@@ -73,31 +72,24 @@ class App:
     def _build_services(self, demo: bool) -> Services:
         config, data = self.config, self.config.paths.data
         playback = self._playback = PlaybackState()
-        thumbnail = min(self.display.height, self.display.width)
-        artwork = ArtworkService(self._pool, thumbnail, data / ("demo_album.json" if demo else "last_album.json"))
+        artwork = ArtworkService(self._pool, data / ("demo_album.json" if demo else "last_album.json"))
         weather = WeatherService(config.weather.latitude, config.weather.longitude, config.weather.units,
                                  config.weather.refresh_minutes)
         self._workers.append(weather)
 
         if demo:
-            self._demo = DemoPlayer(playback, artwork, thumbnail)
+            self._demo = DemoPlayer(playback, artwork)
             self._workers.append(self._demo)
-            return Services(playback, DemoLyrics(), artwork, weather)
+            return Services(playback, artwork, weather)
 
-        lyrics = LyricsService(PROVIDERS[config.lyrics.provider](), LyricsCache(data / "lyrics"), self._pool)
         if config.spotify.enabled and config.spotify.client_id:
             store = TokenStore(data / "spotify_token.json")
             client = SpotifyClient(config.spotify.client_id, config.spotify.client_secret, store)
-            def fetch_lyrics(track):
-                if config.spotify.show == "lyrics":     # checked per song, because the phone page can change it
-                    lyrics.request(track)
-
-            self._poller = SpotifyPoller(client, playback, config.spotify.poll_seconds, config.lyrics.prefetch_next,
-                                         on_track=[fetch_lyrics, artwork.request])
+            self._poller = SpotifyPoller(client, playback, config.spotify.poll_seconds, on_track=artwork.request)
             self._workers.append(self._poller)
         else:
             log.warning("spotify_off", extra={"reason": "no client_id in config.yaml, or spotify.enabled is false"})
-        return Services(playback, lyrics, artwork, weather)
+        return Services(playback, artwork, weather)
 
     # ---- the loop -------------------------------------------------------
 
@@ -211,8 +203,6 @@ class App:
             own = self.config.modes.get(mode.name) or {}
             if name == "rotation.dwell_seconds" and "dwell_seconds" not in own:
                 mode.dwell = float(value)
-            elif name in ("spotify.show", "lyrics.offset_ms") and mode.priority > 0:
-                mode.settings[name.partition(".")[2]] = value
 
     def _use_power(self, action: str) -> None:
         self._notice = self._power(action) if self._power else "That button works on the finished board."
@@ -256,8 +246,6 @@ def build_modes(config: Section, width: int, height: int, services: Services, on
         if not settings.pop("enabled", True) and name != only_mode:
             continue
         if classes[name].priority > 0:
-            settings.setdefault("show", config.spotify.show)
-            settings.setdefault("offset_ms", config.lyrics.offset_ms)
             settings.setdefault("pause_grace_seconds", config.spotify.pause_grace_seconds)
             settings.setdefault("stale_seconds", config.spotify.stale_seconds)
         dwell = float(settings.pop("dwell_seconds", config.rotation.dwell_seconds))

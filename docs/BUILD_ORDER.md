@@ -10,11 +10,10 @@ The software here is already written, so "in transit" time is for learning it, c
 
 **Day 2: your own music**
 1. Follow "Set up Spotify" in the README, then run `--sim` without `--demo`.
-2. Play something with clear vocals and set `lyrics.offset_ms`. Test pausing, seeking and skipping.
-3. Play something obscure, to see the unsynced and title-card fallbacks.
+2. Play something. Try pausing, skipping, and a song with a long title, which scrolls.
 
 **Day 3: break it**
-1. Turn Wi-Fi off mid-song. Lyrics should hand over to an ambient mode, then come back.
+1. Turn Wi-Fi off mid-song. The song should hand over to an ambient mode, then come back.
 2. Put `raise RuntimeError("test")` in one mode's `render()`. That mode should be skipped and the rest keep going.
 
 **After that: make it yours**
@@ -27,15 +26,14 @@ The software here is already written, so "in transit" time is for learning it, c
 - Ghosting and flicker settings
 - Brightness and night brightness. The simulator only hints at these
 - Dark colors. Very dim shades that show on a monitor can vanish on LEDs
-- Final `offset_ms`, if your speakers add delay. Bluetooth often adds 150 to 250 ms, which needs a negative offset
 - The diffuser gap, and where it stands
 
 ## The day the parts show up
 
 **Unpack**
-- [ ] Two panels with matching part numbers on the back
+- [ ] The panel, and nothing bent on the back of it
 - [ ] The screwdriver and the microSD reader
-- [ ] Two ribbons and two power cables in the panel boxes
+- [ ] A ribbon and a power cable in the panel box
 - [ ] A power cable has two white plugs and ends in flat metal forks. If not, stop and ask before cutting anything
 - [ ] The brick's label says 5V, not 12V
 - [ ] The Pi's supply is USB-C, 5.1V
@@ -47,20 +45,20 @@ The software here is already written, so "in transit" time is for learning it, c
 - [ ] HAT's green LED lights with only the brick connected
 
 **Wiring, everything unplugged**
-- [ ] Input socket found on each panel and marked with a sticker or pen
+- [ ] Input socket found on the panel and marked with a sticker or pen
 - [ ] Red on + and VCC, black on - and GND
 - [ ] Every power wire passes a tug, and no metal from red touches black
 - [ ] HAT seated on all 40 pins, checked from both ends
-- [ ] HAT to panel 1 IN, panel 1 OUT to panel 2 IN
+- [ ] Ribbon from the HAT to the panel's IN
 
 **Power**
 - [ ] USB-C first, then the brick
 - [ ] Five seconds of watching and smelling
-- [ ] `setup_panels.py` ends with "Panels are good"
+- [ ] `setup_panels.py` ends with "The panel is good"
 - [ ] `--demo` runs for ten minutes and nothing is hot
 
 **Finish**
-- [ ] Real music shows real lyrics
+- [ ] Real music shows its title and artist
 - [ ] `sudo systemctl enable --now lyric-matrix`
 - [ ] Reboot, and it starts by itself
 - [ ] Scan the code the board shows when it starts. The page opens on your phone and changes the screen

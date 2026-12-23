@@ -9,7 +9,7 @@ from . import Display
 
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
-KEYS_HELP = ("right: next screen | l: back to lyrics | c: phone code | p: play/pause demo | d: diffuser | "
+KEYS_HELP = ("right: next screen | m: back to the music | c: phone code | p: play/pause demo | d: diffuser | "
              "+/-: brightness | s: screenshot | q: quit")
 
 
@@ -19,7 +19,7 @@ class SimulatorDisplay(Display):
 
         self._pygame = pygame
         self.width, self.height = width, height
-        self._scale = scale or max(4, min(12, 1280 // width))
+        self._scale = scale or max(4, min(16, 1280 // width))
         pygame.display.init()
         self._window = pygame.display.set_mode((width * self._scale, height * self._scale))
         pygame.display.set_caption(f"lyric-matrix {width}x{height}   ({KEYS_HELP})")
@@ -40,7 +40,7 @@ class SimulatorDisplay(Display):
 
     def events(self) -> list[str]:
         pg = self._pygame
-        names = {pg.K_RIGHT: "next", pg.K_SPACE: "next", pg.K_l: "auto", pg.K_c: "code", pg.K_p: "play_pause",
+        names = {pg.K_RIGHT: "next", pg.K_SPACE: "next", pg.K_m: "auto", pg.K_c: "code", pg.K_p: "play_pause",
                  pg.K_q: "quit", pg.K_ESCAPE: "quit", pg.K_EQUALS: "brighter", pg.K_PLUS: "brighter", pg.K_MINUS: "dimmer"}
         found = []
         for event in pg.event.get():

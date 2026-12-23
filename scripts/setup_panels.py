@@ -22,8 +22,8 @@ COLORS = {"r": "red", "g": "green", "b": "blue"}
 
 WIRING_HELP = """Nothing lit up. Unplug both supplies, then check, in this order:
   1. The green LED on the HAT is on when the 5V brick is plugged in.
-  2. The first ribbon is in panel 1's INPUT socket. If unsure, try the other socket.
-  3. The power plug is pushed fully into each panel, red on VCC.
+  2. The ribbon is in the panel's INPUT socket. If unsure, try the other socket.
+  3. The power plug is pushed fully into the panel, red on VCC.
   4. The HAT sits on all 40 pins.
 Then run this again."""
 
@@ -64,7 +64,7 @@ class PanelSetup:
         tried = [self.settings["panel_type"]]
         tried += [kind for kind in ("", "FM6126A", "FM6127") if kind not in tried]
         for kind in tried:
-            if self._look("PANELS", "Is anything lit on the panels? [y/n]", "yn", panel_type=kind) == "y":
+            if self._look("FRAME", "Is anything lit on the panel? [y/n]", "yn", panel_type=kind) == "y":
                 self.settings["panel_type"] = kind
                 return
         raise Stop(WIRING_HELP)
@@ -87,30 +87,25 @@ class PanelSetup:
                 self.settings["gpio_slowdown"] = slowdown
                 return
         raise Stop("Still noisy at the slowest setting, so this is probably a cable. Unplug both supplies,\n"
-                   "reseat both ribbons (or swap them), keep them away from the power wires, and run this again.")
+                   "reseat the ribbon at both ends, keep it away from the power wires, and run this again.")
 
     def _fix_layout(self) -> None:
         for _ in range(2):
-            answer = self._look("PANELS", "Which fits?\n"
-                                "  a  1 is on the left, 2 on the right, arrows point up\n"
+            answer = self._look("FRAME", "Which fits?\n"
+                                "  a  TOP is the right way up, with a frame along all four edges\n"
                                 "  b  everything is upside down\n"
-                                "  c  arrows point up, but 2 is on the left\n"
-                                "  d  only one panel is lit\n"
-                                "[a/b/c/d]", "abcd")
+                                "  c  part of it is missing or doubled\n"
+                                "[a/b/c]", "abc")
             if answer == "a":
                 return
-            if answer == "b":
-                self.settings["pixel_mapper"] = "" if self.settings["pixel_mapper"] else "Rotate:180"
-            elif answer == "c":
-                raise Stop("Unplug both supplies and swap the two panels around, then run this again.")
-            else:
-                raise Stop("Unplug both supplies. The second ribbon goes from panel 1's OUT to panel 2's IN,\n"
-                           "and panel 2 needs its own power plug. Then run this again.")
-        raise Stop("One panel may be mounted upside down compared with the other. Turn both so their\n"
-                   "arrows on the back point the same way, then run this again.")
+            if answer == "c":
+                break
+            self.settings["pixel_mapper"] = "" if self.settings["pixel_mapper"] else "Rotate:180"
+        raise Stop("Unplug both supplies and reseat the ribbon at both ends, then run this again. If it looks\n"
+                   "the same, see 'When something is wrong' in docs/HARDWARE.md.")
 
     def _check_rows(self) -> None:
-        if self._look("ROWS", "Is it one line, moving smoothly down both panels? [y/n]", "yn") == "n":
+        if self._look("ROWS", "Is it one line, moving smoothly down the panel? [y/n]", "yn") == "n":
             raise Stop("See 'When something is wrong' in docs/HARDWARE.md, starting with the ribbon.")
 
 
@@ -154,7 +149,7 @@ def main() -> None:
     for key, value in changed.items():
         text = set_value(text, "hardware", key, value)
     path.write_text(text)       # written in place, so the file keeps its owner
-    print("\nPanels are good.", f"Saved {changed} to config.yaml." if changed else "No settings needed changing.")
+    print("\nThe panel is good.", f"Saved {changed} to config.yaml." if changed else "No settings needed changing.")
     print("Start the display:  sudo systemctl enable --now lyric-matrix")
 
 

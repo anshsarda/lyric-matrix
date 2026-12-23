@@ -18,21 +18,16 @@ class Vinyl(Mode):
         self._time = 0.0
         self._angle = 0.0
         art = self.services.artwork.last() if self.services.artwork else None
-        self._title = art.title if art else ""
-        self._artist = art.artist if art else ""
         colors = art.colors if art else ((235, 120, 60), (250, 210, 140), (70, 40, 90))
         self._label = np.array(vivid(colors[0], 0.75, 0.9), np.float32)
         self._accent = np.array(vivid(colors[1], 0.95, 0.5), np.float32)
         if np.abs(self._label - self._accent).sum() < 150:
             self._accent = np.array((250, 240, 215), np.float32)
 
-        # The record fills the height. On a wide panel it sits left, leaving room for text.
+        # The record fills the height. Together with its arm it sits in the middle.
         self._radius = self.height / 2 - 1.5
-        self._cx = self._radius + 3 if self.wide else self.width / 2 - self.width * 0.06
+        self._cx = self.width / 2 - self._radius * 0.26
         self._cy = self.height / 2
-        if not self.wide:
-            self._radius *= 0.92
-            self._cy += self.height * 0.03
         dx, dy = self.X - self._cx, self.Y - self._cy
         self._r = np.hypot(dx, dy)
         self._theta = np.arctan2(dy, dx)
@@ -72,8 +67,6 @@ class Vinyl(Mode):
         paint(image, disc(self.X, self.Y, self._cx, self._cy, 0.6), (8, 8, 8))
         self._draw_tonearm(image)
         canvas.put(image)
-        if self.wide:
-            self._draw_text(canvas)
 
     def _record_colors(self) -> np.ndarray:
         """Dark grooves lit by a two-sided sheen that sweeps slowly around."""
@@ -138,27 +131,3 @@ class Vinyl(Mode):
         paint(image, line(self.X, self.Y, *neck, *needle, self._radius * 0.13), (150, 152, 165))
         paint(image, disc(self.X, self.Y, *tail, self._radius * 0.1), (120, 122, 135))
         paint(image, disc(self.X, self.Y, *self._pivot, self._radius * 0.07), (225, 228, 238))
-
-    def _draw_text(self, canvas: Canvas) -> None:
-        """What last played, to the right of the turntable."""
-        left = int(self._pivot[0] + self._radius * 0.35) + 2
-        space = self.width - left - 1
-        if space < 40 or not self._title:
-            return
-        main, small = self.main_font, self.small_font
-        top = (self.height - main.height - small.height - 2) // 2
-        strip = Canvas(space, main.height)
-        width = main.width(self._title)
-        if width <= space:
-            offset = 0
-        else:
-            offset = int(max(0.0, self._time - 3) * 14) % (width + 24)
-            strip.text(main, self._title, width + 24 - offset, 0, self._accent)
-        strip.text(main, self._title, -offset, 0, self._accent)
-        lit = strip.px.any(axis=2)
-        region = canvas.px[top:top + main.height, left:left + space]
-        region[lit] = strip.px[lit]
-        artist = self._artist
-        while small.width(artist) > space and len(artist) > 1:
-            artist = artist[:-1]
-        canvas.text(small, artist, left, top + main.height + 2, self._label * 0.75)

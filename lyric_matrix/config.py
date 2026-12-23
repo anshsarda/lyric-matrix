@@ -12,7 +12,6 @@ from typing import Any, Iterable
 import yaml
 
 from . import phone_settings
-from .services.lyrics import PROVIDERS
 from .transitions import STYLES
 
 log = logging.getLogger(__name__)
@@ -59,6 +58,22 @@ def _merge(base: dict, override: dict, path: str = "") -> dict:
     return merged
 
 
+def _bring_up_to_date(user: dict) -> None:
+    """Forget what a config.yaml from before December 23, 2026 says about lyrics and a second panel.
+
+    Those files are full copies of the old defaults, so they would bring both back.
+    """
+    if "lyrics" not in user:
+        return
+    del user["lyrics"]
+    for section, retired in (("spotify", "show"), ("transitions", "lyrics_seconds"), ("modes", "spotify_lyrics")):
+        (user.get(section) or {}).pop(retired, None)
+    display = user.get("display") or {}
+    for key, old_default in (("chain", 2), ("max_amps", 5.0)):
+        if display.get(key) == old_default:
+            del display[key]
+
+
 def parse_override(text: str) -> dict:
     """Turn "hardware.gpio_slowdown=3" into {"hardware": {"gpio_slowdown": 3}}."""
     where, separator, value = text.partition("=")
@@ -81,6 +96,7 @@ def load_config(path: Path | None = None, overrides: Iterable[str] = ()) -> Sect
             raise ConfigError(f"{path} is not valid YAML: {error}") from error
         if not isinstance(user, dict):
             raise ConfigError(f"{path} should be a list of sections like `display:`")
+        _bring_up_to_date(user)
     else:
         log.warning("config_missing_using_defaults", extra={"path": str(path)})
 
@@ -140,7 +156,5 @@ def _validate(config: Section) -> None:
     require(config.spotify.poll_seconds >= 0.5, "spotify.poll_seconds must be at least 0.5")
     port = config.remote.port
     require(isinstance(port, int) and 0 < port <= 65535, "remote.port must be 1 to 65535")
-    require(config.spotify.show in ("lyrics", "title"), "spotify.show must be lyrics or title")
     styles = [*STYLES, "random"]
     require(config.transitions.style in styles, f"transitions.style must be one of {', '.join(styles)}")
-    require(config.lyrics.provider in PROVIDERS, f"lyrics.provider must be one of {', '.join(PROVIDERS)}")

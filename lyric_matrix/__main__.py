@@ -13,23 +13,12 @@ from .logs import setup_logging
 from .remote import ShortName, listen, local_address, system_power
 
 
-def parse_size(text: str) -> tuple[int, int]:
-    try:
-        width, height = (int(v) for v in text.lower().split("x"))
-        if not (16 <= width <= 512 and 16 <= height <= 256):
-            raise ValueError
-        return width, height
-    except ValueError:
-        raise argparse.ArgumentTypeError("use WIDTHxHEIGHT, like 128x32") from None
-
-
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="lyric_matrix", description="LED matrix lyrics and ambient display")
+    parser = argparse.ArgumentParser(prog="lyric_matrix", description="LED matrix song and ambient display")
     parser.add_argument("--config", type=Path, help="path to config.yaml")
     parser.add_argument("--sim", action="store_true", help="draw in a window instead of on panels")
     parser.add_argument("--demo", action="store_true", help="pretend Spotify is playing. No account needed")
     parser.add_argument("--mode", default="", help="stay on this mode until you pick another")
-    parser.add_argument("--size", type=parse_size, help="simulator size, like 64x64")
     parser.add_argument("--scale", type=int, default=0, help="simulator pixels per LED")
     parser.add_argument("--headless", action="store_true", help="run with no output, for testing")
     parser.add_argument("--set", action="append", default=[], metavar="SECTION.KEY=VALUE",
@@ -47,7 +36,7 @@ def main() -> None:
     setup_logging(config.logging.level, config.logging.format)
 
     panel = config.display
-    width, height = args.size or (panel.cols * panel.chain, panel.rows * panel.parallel)
+    width, height = panel.cols * panel.chain, panel.rows * panel.parallel
     display: Display
     # On a computer, only that computer can open the control page unless you say --phone.
     on_board = not (args.sim or args.headless)

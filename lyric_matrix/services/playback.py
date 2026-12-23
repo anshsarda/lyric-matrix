@@ -33,7 +33,7 @@ class PlaybackState:
     """Written by the Spotify thread, read by the render thread.
 
     Spotify reports a position about once a second. We pin that position to the
-    local monotonic clock and count forward from it, so lyrics move smoothly
+    local monotonic clock and count forward from it, so progress moves smoothly
     between polls.
     """
 

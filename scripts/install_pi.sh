@@ -2,7 +2,7 @@
 # Set up a Raspberry Pi to run the display. Safe to run more than once.
 #
 #   ./scripts/install_pi.sh                 install everything
-#   ./scripts/install_pi.sh --isolate-cpu   also reserve one CPU core for the panels
+#   ./scripts/install_pi.sh --isolate-cpu   also reserve one CPU core for the panel
 #
 # Run it as your normal user, not with sudo. It asks for sudo where needed.
 set -euo pipefail
@@ -37,13 +37,13 @@ if ! "$PROJECT/.venv/bin/python" -c "import rgbmatrix" 2>/dev/null; then
   "$PROJECT/.venv/bin/pip" install "git+https://github.com/hzeller/rpi-rgb-led-matrix@$MATRIX_COMMIT"
 fi
 
-echo "== Turning off onboard sound, which uses the same timer as the panels"
+echo "== Turning off onboard sound, which uses the same timer as the panel"
 echo "blacklist snd_bcm2835" | sudo tee /etc/modprobe.d/blacklist-rgb-matrix.conf >/dev/null
 sudo sed -i 's/^dtparam=audio=on/dtparam=audio=off/' "$BOOT/config.txt"
 grep -q '^dtparam=audio=off' "$BOOT/config.txt" || echo "dtparam=audio=off" | sudo tee -a "$BOOT/config.txt" >/dev/null
 
 if [ "${1:-}" = "--isolate-cpu" ]; then
-  echo "== Reserving CPU core 3 for the panels"
+  echo "== Reserving CPU core 3 for the panel"
   if ! grep -q isolcpus "$BOOT/cmdline.txt"; then
     sudo cp "$BOOT/cmdline.txt" "$BOOT/cmdline.txt.before-isolcpus"
     # cmdline.txt must stay a single line.
@@ -69,6 +69,6 @@ cat <<EOF
 Installed. Next:
   1. sudo reboot                                      (the first time, for the sound change)
   2. .venv/bin/python scripts/check_setup.py
-  3. sudo .venv/bin/python scripts/setup_panels.py    (with the panels connected)
+  3. sudo .venv/bin/python scripts/setup_panels.py    (with the panel connected)
   4. sudo systemctl enable --now lyric-matrix
 EOF

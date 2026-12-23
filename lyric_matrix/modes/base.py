@@ -15,7 +15,6 @@ from ..fonts import Font
 class Services:
     """Live data a mode may read. Every call returns at once. Any may be None."""
     playback: Any = None   # PlaybackState
-    lyrics: Any = None     # LyricsService
     artwork: Any = None    # ArtworkService
     weather: Any = None    # WeatherService
 
@@ -53,7 +52,6 @@ class Mode:
         self.main_font = main_font
         self.small_font = small_font
         self.dwell = dwell                       # seconds this mode stays on screen
-        self.wide = width >= 1.8 * height        # room for something beside a round subject
         self.X, self.Y = pixel_grid(width, height)
         self.rng = np.random.default_rng()
 

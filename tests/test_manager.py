@@ -46,7 +46,7 @@ def run(manager, clock, seconds, dt=0.05):
 
 def build(config, clock, *modes):
     config.transitions["seconds"] = 0.5
-    config.transitions["lyrics_seconds"] = 0.2
+    config.transitions["music_seconds"] = 0.2
     return ModeManager(8, 8, list(modes), config, clock)
 
 
@@ -62,44 +62,44 @@ def test_rotates_in_order_and_skips_unavailable(config, clock):
 
 
 def test_priority_mode_preempts_and_hands_back(config, clock):
-    a, b, lyrics = make("a", dwell=60), make("b", dwell=60), make("lyrics", priority=100)
-    lyrics.ready = False
-    manager = build(config, clock, a, b, lyrics)
+    a, b, song = make("a", dwell=60), make("b", dwell=60), make("song", priority=100)
+    song.ready = False
+    manager = build(config, clock, a, b, song)
     run(manager, clock, 2)
-    lyrics.ready = True
+    song.ready = True
     run(manager, clock, 0.8)
-    assert manager.current is lyrics
+    assert manager.current is song
     run(manager, clock, 30)
-    assert manager.current is lyrics          # it has no dwell limit
-    lyrics.ready = False
+    assert manager.current is song          # it has no dwell limit
+    song.ready = False
     run(manager, clock, 1.5)
     assert manager.current is b
 
 
 def test_priority_mode_interrupts_a_transition(config, clock):
-    a, b, lyrics = make("a"), make("b"), make("lyrics", priority=100)
-    lyrics.ready = False
-    manager = build(config, clock, a, b, lyrics)
+    a, b, song = make("a"), make("b"), make("song", priority=100)
+    song.ready = False
+    manager = build(config, clock, a, b, song)
     config.transitions["seconds"] = 10
     run(manager, clock, 2)
     run(manager, clock, 14)
     manager.skip()
     run(manager, clock, 1)
     assert manager.incoming is not None
-    lyrics.ready = True
+    song.ready = True
     run(manager, clock, 1)
-    assert manager.current is lyrics
+    assert manager.current is song
 
 
 def test_resume_during_the_fade_out(config, clock):
-    a, lyrics = make("a", dwell=60), make("lyrics", priority=100)
-    manager = build(config, clock, a, lyrics)
+    a, song = make("a", dwell=60), make("song", priority=100)
+    manager = build(config, clock, a, song)
     run(manager, clock, 1)
-    lyrics.ready = False
+    song.ready = False
     run(manager, clock, 0.2)
-    lyrics.ready = True
+    song.ready = True
     run(manager, clock, 2)
-    assert manager.current is lyrics
+    assert manager.current is song
 
 
 def test_crashes_are_contained(config, clock):
@@ -138,15 +138,15 @@ def test_single_mode_stays(config, clock):
 
 
 def music(config, clock):
-    a, b, lyrics = make("a"), make("b"), make("lyrics", priority=100)
-    manager = build(config, clock, a, b, lyrics)
+    a, b, song = make("a"), make("b"), make("song", priority=100)
+    manager = build(config, clock, a, b, song)
     run(manager, clock, 1)
-    assert manager.current is lyrics
-    return manager, a, b, lyrics
+    assert manager.current is song
+    return manager, a, b, song
 
 
-def test_skip_leaves_lyrics_and_auto_brings_them_back(config, clock):
-    manager, a, b, lyrics = music(config, clock)
+def test_skip_leaves_the_song_and_auto_brings_it_back(config, clock):
+    manager, a, b, song = music(config, clock)
     manager.skip()
     run(manager, clock, 1)
     assert manager.current is a
@@ -154,48 +154,48 @@ def test_skip_leaves_lyrics_and_auto_brings_them_back(config, clock):
     run(manager, clock, 1)
     assert manager.current is b
     run(manager, clock, 5.5)
-    assert manager.current is a       # still rotating, still no lyrics
+    assert manager.current is a       # still rotating, still no song
     manager.auto()
     run(manager, clock, 1)
-    assert manager.current is lyrics
+    assert manager.current is song
 
 
 def test_a_picked_screen_stays_through_music_and_dwell(config, clock):
-    manager, a, b, lyrics = music(config, clock)
+    manager, a, b, song = music(config, clock)
     manager.show("b")
     run(manager, clock, 12)
     assert manager.current is b
     b.ready = False                   # it can no longer run, so do not go dark
     run(manager, clock, 1)
-    assert manager.current is lyrics
+    assert manager.current is song
     b.ready = True
     run(manager, clock, 1)
     assert manager.current is b
-    manager.skip()                    # next goes to the next screen, not to lyrics
+    manager.skip()                    # next goes to the next screen, not to the song
     run(manager, clock, 1)
     assert manager.current is a
-    manager.show("lyrics")
+    manager.show("song")
     run(manager, clock, 1)
-    assert manager.current is lyrics
+    assert manager.current is song
     manager.show("no such screen")
     run(manager, clock, 1)
-    assert manager.current is lyrics
+    assert manager.current is song
 
 
-def test_lyrics_return_by_themselves_only_after_a_long_break(config, clock):
-    manager, a, b, lyrics = music(config, clock)
+def test_the_song_returns_by_itself_only_after_a_long_break(config, clock):
+    manager, a, b, song = music(config, clock)
     manager.skip()
     run(manager, clock, 1)
-    lyrics.ready = False
+    song.ready = False
     run(manager, clock, 60, dt=1)
-    lyrics.ready = True
+    song.ready = True
     run(manager, clock, 1)
-    assert manager.current is not lyrics      # a short pause does not undo the choice
-    lyrics.ready = False
+    assert manager.current is not song      # a short pause does not undo the choice
+    song.ready = False
     run(manager, clock, 700, dt=2)
-    lyrics.ready = True
+    song.ready = True
     run(manager, clock, 1)
-    assert manager.current is lyrics
+    assert manager.current is song
 
 
 def test_hidden_modes_leave_the_rotation_but_can_be_picked(config, clock):
@@ -218,12 +218,12 @@ def test_hidden_modes_leave_the_rotation_but_can_be_picked(config, clock):
 
 
 def test_next_without_music_does_not_keep_the_next_song_away(config, clock):
-    a, b, lyrics = make("a"), make("b"), make("lyrics", priority=100)
-    lyrics.ready = False
-    manager = build(config, clock, a, b, lyrics)
+    a, b, song = make("a"), make("b"), make("song", priority=100)
+    song.ready = False
+    manager = build(config, clock, a, b, song)
     run(manager, clock, 1)
     manager.skip()
     run(manager, clock, 1)
-    lyrics.ready = True
+    song.ready = True
     run(manager, clock, 1)
-    assert manager.current is lyrics
+    assert manager.current is song

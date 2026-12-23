@@ -16,7 +16,7 @@ log = logging.getLogger(__name__)
 
 FIRST_QUARANTINE = 60.0
 LONGEST_QUARANTINE = 3600.0
-MUSIC_GAP = 600.0     # after this long with no music, lyrics may take over again
+MUSIC_GAP = 600.0     # after this long with no music, the next song may take over again
 
 
 class ModeManager:
@@ -54,7 +54,7 @@ class ModeManager:
         self._skip_requested = False
         self._hidden: set[str] = set(config.rotation.skip)
         self.pinned = ""          # a screen someone picked. It stays until auto()
-        self.browsing = False     # someone moved off the lyrics, so keep them away
+        self.browsing = False     # someone moved off the song, so keep it away
         self._music_at = float("-inf")
         self.locked = ""          # like pinned, but from the command line, and it never falls back to another
 
@@ -66,13 +66,13 @@ class ModeManager:
         return self._draw(dt)
 
     def skip(self) -> None:
-        """Move to the next ambient mode now, even from lyrics."""
+        """Move to the next ambient mode now, even from a song."""
         self.pinned = self.locked = ""
         self.browsing = any(m.priority > 0 and self._usable(m) for m in self._modes.values())
         self._skip_requested = True
 
     def show(self, name: str) -> None:
-        """Stay on one screen until skip() or auto(). Picking lyrics is the same as auto()."""
+        """Stay on one screen until skip() or auto(). Picking the song is the same as auto()."""
         if name in self._rotation:
             self.pinned, self.locked = name, ""
             self._skip_requested = False
@@ -80,7 +80,7 @@ class ModeManager:
             self.auto()
 
     def auto(self) -> None:
-        """Back to normal: lyrics while music plays, otherwise the rotation."""
+        """Back to normal: the song while music plays, otherwise the rotation."""
         self.pinned, self.locked, self.browsing = "", "", False
 
     def hide(self, names: list[str]) -> None:
@@ -96,7 +96,7 @@ class ModeManager:
 
     @property
     def screens(self) -> list[str]:
-        """Every screen someone can pick, lyrics first."""
+        """Every screen someone can pick, the song first."""
         return [m.name for m in self._modes.values() if m.priority > 0] + list(self._rotation)
 
     @property
@@ -216,7 +216,7 @@ class ModeManager:
         style = self._transition_config.style
         seconds = self._transition_config.seconds
         if mode.priority > 0:
-            seconds = self._transition_config.lyrics_seconds
+            seconds = self._transition_config.music_seconds
             style = "crossfade" if style != "cut" else style
         self._blend_seconds = max(seconds, 0.001)
         self._blend_style = transitions.pick(style, self._rng)

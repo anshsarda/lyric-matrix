@@ -5,11 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from lyric_matrix.app import build_modes
-from lyric_matrix.canvas import Canvas
 from lyric_matrix.config import DEFAULTS_PATH, ConfigError, load_config, set_value
-from lyric_matrix.modes import Services
-from lyric_matrix.services.playback import PlaybackState, Track
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
@@ -22,9 +18,9 @@ HARDWARE = {"panel_type": "", "rgb_sequence": "RGB", "gpio_slowdown": 4, "pixel_
 class FakePanels:
     """Answers the way a person would, looking at a panel with these quirks."""
 
-    def __init__(self, panel_type="", wired="RGB", needs_slowdown=1, upside_down=False, swapped=False):
+    def __init__(self, panel_type="", wired="RGB", needs_slowdown=1, upside_down=False, cut=False):
         self.panel_type, self.wired, self.needs_slowdown = panel_type, wired, needs_slowdown
-        self.upside_down, self.swapped = upside_down, swapped
+        self.upside_down, self.cut = upside_down, cut
         self.showing = None
 
     def show(self, pattern, settings):
@@ -44,8 +40,8 @@ class FakePanels:
             return self.wired[pin].lower()
         if pattern == "RAMPS":
             return "y" if settings["gpio_slowdown"] >= self.needs_slowdown else "n"
-        if pattern == "PANELS":
-            if self.swapped:
+        if pattern == "FRAME":
+            if self.cut:
                 return "c"
             return "b" if self.upside_down != bool(settings["pixel_mapper"]) else "a"
         return "y"
@@ -69,7 +65,7 @@ def test_other_quirks_are_fixed():
 
 
 @pytest.mark.parametrize("quirk, advice", [
-    ({"panel_type": "unknown"}, "INPUT"), ({"needs_slowdown": 99}, "ribbons"), ({"swapped": True}, "swap the two panels")])
+    ({"panel_type": "unknown"}, "INPUT"), ({"needs_slowdown": 99}, "ribbon"), ({"cut": True}, "reseat the ribbon")])
 def test_wiring_problems_stop_with_advice(quirk, advice):
     panels = FakePanels(**quirk)
     with pytest.raises(Stop, match=advice):
@@ -111,29 +107,11 @@ def test_throttle_messages():
     assert "supply" in throttle_problem("throttled=0x50005")
 
 
-@pytest.mark.parametrize("size", [(64, 32), (64, 64), (128, 32)])
-def test_title_only_never_asks_for_lyrics(tmp_path, size):
-    class NoLyrics:
-        def __getattr__(self, name):
-            raise AssertionError("title mode touched the lyrics service")
-
-    config = load_config(tmp_path / "none.yaml", ["spotify.show=title"])
-    playback = PlaybackState()
-    playback.apply_poll(Track("1", "Song", "Someone", "Album", 200_000), 100_000, True)
-    mode = next(m for m in build_modes(config, *size, Services(playback, NoLyrics())) if m.name == "spotify_lyrics")
-    mode.setup()
-    mode.update(0.1)
-    canvas = Canvas(*size)
-    mode.render(canvas)
-    colors = {tuple(c) for c in canvas.px[:-1].reshape(-1, 3).tolist()}
-    assert {(190, 160, 255), (30, 60, 220)} <= colors
-
-
 def test_settings_reach_the_real_library(config):
     pytest.importorskip("rgbmatrix", reason="the panel library is only on the Pi and in CI")
     from lyric_matrix.display.hardware import build_options
     options = build_options(config)
-    assert (options.rows, options.cols, options.chain_length, options.parallel) == (32, 64, 2, 1)
+    assert (options.rows, options.cols, options.chain_length, options.parallel) == (32, 64, 1, 1)
     # The library hands text back as bytes.
     assert (options.hardware_mapping, options.gpio_slowdown, options.pwm_bits) == (b"adafruit-hat", 4, 11)
     assert (options.pwm_lsb_nanoseconds, options.led_rgb_sequence, options.brightness) == (130, b"RGB", 60)

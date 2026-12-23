@@ -1,4 +1,4 @@
-"""LED matrix display: synced Spotify lyrics, with animated modes in between."""
+"""LED matrix display: the song Spotify is playing, with animated modes in between."""
 import sys
 
 if sys.version_info < (3, 11):

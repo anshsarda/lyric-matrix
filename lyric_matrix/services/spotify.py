@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 
 API = "https://api.spotify.com/v1"
 TOKEN_URL = "https://accounts.spotify.com/api/token"
-SCOPES = "user-read-currently-playing user-read-playback-state"
+SCOPES = "user-read-currently-playing"
 TIMEOUT = (3.05, 6)
 
 # Refresh tokens expire six months after you authorize,
@@ -146,13 +146,6 @@ class SpotifyClient:
         track = parse_track(body.get("item"))
         return track, float(body.get("progress_ms") or 0), bool(body.get("is_playing")), round_trip
 
-    def next_in_queue(self) -> Track | None:
-        response = self._get("/me/player/queue")
-        if not response.content:
-            return None
-        queue = _json(response).get("queue") or []
-        return parse_track(queue[0]) if queue else None
-
     def _get(self, path: str) -> requests.Response:
         for attempt in (1, 2):
             token = self._valid_token(force_refresh=attempt == 2)
@@ -211,20 +204,18 @@ def parse_track(item: dict | None) -> Track | None:
 
 
 class SpotifyPoller(PeriodicWorker):
-    """Polls about once a second and announces new tracks to listeners."""
+    """Polls about once a second and announces new tracks."""
 
     name = "spotify"
 
     def __init__(self, client: SpotifyClient, state: PlaybackState, poll_seconds: float,
-                 prefetch_next: bool, on_track: list[Callable[[Track, bool], None]]):
+                 on_track: Callable[[Track], None]):
         super().__init__()
         self._client = client
         self._state = state
         self._poll_seconds = poll_seconds
-        self._prefetch_next = prefetch_next
-        self._on_track = on_track          # called with (track, is_prefetch)
+        self._on_track = on_track
         self._current_id: str | None = None
-        self._peek_at = float("inf")
         self._failures = 0
         self.auth_required = threading.Event()
 
@@ -255,30 +246,14 @@ class SpotifyPoller(PeriodicWorker):
 
         if track and track.id != self._current_id:
             self._start_track(track)
-        if playing and time.monotonic() > self._peek_at:
-            self._peek_at = float("inf")
-            self._prefetch()
         return self._next_wait(track, progress, playing)
 
     def _start_track(self, track: Track) -> None:
         self._current_id = track.id
-        self._peek_at = time.monotonic() + 5 if self._prefetch_next else float("inf")
         log.info("track_changed", extra={"track": track.name, "artist": track.artist})
         if self._client.login_age > REAUTH_WARNING_SECONDS:
             log.warning("spotify_login_expires_soon", extra={"days_old": round(self._client.login_age / 86400)})
-        for listener in self._on_track:
-            listener(track, False)
-
-    def _prefetch(self) -> None:
-        try:
-            upcoming = self._client.next_in_queue()
-        except SpotifyError as error:
-            # Only a nicety. If this was a rate limit, the next poll will hit it and wait.
-            log.info("queue_peek_failed", extra={"reason": str(error)})
-            return
-        if upcoming:
-            for listener in self._on_track:
-                listener(upcoming, True)
+        self._on_track(track)
 
     def _next_wait(self, track: Track | None, progress: float, playing: bool) -> float:
         if track and playing:

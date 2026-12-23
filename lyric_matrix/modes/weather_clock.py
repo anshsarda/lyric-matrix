@@ -190,24 +190,11 @@ class WeatherClock(Mode):
         degrees = f"{round(self._weather.temperature)}\u00b0"
 
         layer = np.zeros((self.height, self.width), bool)
-        small = self.main_font
-        if self.width >= 96:
-            gap = 6
-            detail_w = max(small.width(degrees), small.width(now.strftime("%a %d")))
-            left = (self.width - digits.shape[1] - gap - detail_w) // 2
-            top = (self.height - digits.shape[0]) // 2
-            self._stamp(layer, digits, left, top)
-            x = left + digits.shape[1] + gap
-            block = small.height * 2 + 1
-            self._stamp(layer, small.render(degrees), x, (self.height - block) // 2)
-            self._stamp(layer, small.render(now.strftime("%a %d")), x, (self.height - block) // 2 + small.height + 1)
-        else:
-            tall = self.height >= 48
-            detail = small.render(f"{now.strftime('%a')} {degrees}") if tall else self.small_font.render(degrees)
-            block = digits.shape[0] + detail.shape[0] + 1
-            top = max((self.height - block) // 2, 0)
-            self._stamp(layer, digits, (self.width - digits.shape[1]) // 2, top)
-            self._stamp(layer, detail, (self.width - detail.shape[1]) // 2, top + digits.shape[0] + 1)
+        detail = load_font("5x7").render(f"{now.strftime('%a')} {degrees}")
+        gap = 3
+        top = (self.height - digits.shape[0] - gap - detail.shape[0]) // 2
+        self._stamp(layer, digits, (self.width - digits.shape[1]) // 2, top)
+        self._stamp(layer, detail, (self.width - detail.shape[1]) // 2, top + digits.shape[0] + gap)
 
         # Darken the sky around the characters so they read against anything.
         halo = layer.copy()

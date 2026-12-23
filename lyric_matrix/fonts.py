@@ -10,7 +10,7 @@ import numpy as np
 
 FONT_DIR = Path(__file__).resolve().parent.parent / "fonts"
 
-# Latin, Greek, Cyrillic, punctuation, arrows. Enough for lyrics these fonts can show.
+# Latin, Greek, Cyrillic, punctuation, arrows. The rest these fonts mostly lack.
 MAX_CODEPOINT = 0x2700
 
 # Typographic characters that small fonts often lack.
@@ -38,12 +38,6 @@ class Font:
 
     def width(self, text: str) -> int:
         return self.render(text).shape[1]
-
-    def can_show(self, text: str) -> bool:
-        """False when most of the text is in a script this font does not have."""
-        letters = [c for c in text if not c.isspace()]
-        missing = sum(1 for c in letters if not self._lookup(c))
-        return not letters or missing / len(letters) < 0.3
 
     def _lookup(self, char: str) -> list[Glyph]:
         """Glyphs for a character, falling back to a close ASCII equivalent."""
